@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="jlBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f5ff"/>
+      <stop offset="52%" stop-color="#f1ebff"/>
+      <stop offset="100%" stop-color="#fdebf6"/>
+    </linearGradient>
+    <linearGradient id="jlStroke" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#f9a8d4" stop-opacity="0.75"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Square with rounded corners -->
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#jlBg)" stroke="url(#jlStroke)" stroke-width="10"/>
+
+  <!-- J stroke (left half of guitar-pick monogram, exact -0.40 diagonal slope) -->
+  <path
+    d="M192 117
+       C228 103, 270 100, 306 108
+       L206 358
+       C161 323, 130 266, 124 205
+       L164 205
+       C169 239, 180 267, 198 290
+       L244 155
+       C224 152, 206 156, 192 162
+       Z"
+    fill="#09090b"
+  />
+
+  <!-- L stroke (right half of guitar-pick monogram, parallel -0.40 diagonal slope) -->
+  <path
+    d="M324 112
+       C341 116, 356 123, 369 131
+       L276 361
+       C296 341, 314 307, 326 266
+       L368 266
+       C348 326, 311 372, 267 402
+       C254 411, 240 409, 224 391
+       L219 374
+       Z"
+    fill="#09090b"
+  />
+</svg>
