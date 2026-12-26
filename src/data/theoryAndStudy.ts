@@ -2,6 +2,23 @@ import { ChordShape, StudioTab } from '../types/studio';
 import { NOTE_NAMES } from './guitarLibrary';
 
 export const EXTENDED_CHORDS: ChordShape[] = [
+  // Maiores Cromáticos Completos (complementam C, D, E, F, G, A já existentes)
+  { id: 'csharp-maj', name: 'Dó# Maior', symbol: 'C#', category: 'Maior', frets: [-1, 4, 6, 6, 6, 4], fingers: [0, 1, 2, 3, 4, 1], baseFret: 4, barre: { fret: 4, fromString: 1, toString: 5 } },
+  { id: 'dsharp-maj', name: 'Ré# Maior (Mib)', symbol: 'D#', category: 'Maior', frets: [-1, 6, 8, 8, 8, 6], fingers: [0, 1, 2, 3, 4, 1], baseFret: 6, barre: { fret: 6, fromString: 1, toString: 5 } },
+  { id: 'fsharp-maj', name: 'Fá# Maior', symbol: 'F#', category: 'Maior', frets: [2, 4, 4, 3, 2, 2], fingers: [1, 3, 4, 2, 1, 1], baseFret: 2, barre: { fret: 2, fromString: 0, toString: 5 } },
+  { id: 'gsharp-maj', name: 'Sol# Maior (Láb)', symbol: 'G#', category: 'Maior', frets: [4, 6, 6, 5, 4, 4], fingers: [1, 3, 4, 2, 1, 1], baseFret: 4, barre: { fret: 4, fromString: 0, toString: 5 } },
+  { id: 'asharp-maj', name: 'Lá# Maior (Sib)', symbol: 'A#', category: 'Maior', frets: [-1, 1, 3, 3, 3, 1], fingers: [0, 1, 2, 3, 4, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
+  { id: 'b-maj', name: 'Si Maior', symbol: 'B', category: 'Maior', frets: [-1, 2, 4, 4, 4, 2], fingers: [0, 1, 2, 3, 4, 1], baseFret: 2, barre: { fret: 2, fromString: 1, toString: 5 } },
+
+  // Menores Cromáticos Completos (complementam Dm, Em, F#m, Am, Bm já existentes)
+  { id: 'cm-min', name: 'Dó Menor', symbol: 'Cm', category: 'Menor', frets: [-1, 3, 5, 5, 4, 3], fingers: [0, 1, 3, 4, 2, 1], baseFret: 3, barre: { fret: 3, fromString: 1, toString: 5 } },
+  { id: 'csharpm-min', name: 'Dó# Menor', symbol: 'C#m', category: 'Menor', frets: [-1, 4, 6, 6, 5, 4], fingers: [0, 1, 3, 4, 2, 1], baseFret: 4, barre: { fret: 4, fromString: 1, toString: 5 } },
+  { id: 'dsharpm-min', name: 'Ré# Menor (Mib)', symbol: 'D#m', category: 'Menor', frets: [-1, 6, 8, 8, 7, 6], fingers: [0, 1, 3, 4, 2, 1], baseFret: 6, barre: { fret: 6, fromString: 1, toString: 5 } },
+  { id: 'fm-min', name: 'Fá Menor', symbol: 'Fm', category: 'Menor', frets: [1, 3, 3, 1, 1, 1], fingers: [1, 3, 4, 1, 1, 1], barre: { fret: 1, fromString: 0, toString: 5 } },
+  { id: 'gm-min', name: 'Sol Menor', symbol: 'Gm', category: 'Menor', frets: [3, 5, 5, 3, 3, 3], fingers: [1, 3, 4, 1, 1, 1], baseFret: 3, barre: { fret: 3, fromString: 0, toString: 5 } },
+  { id: 'gsharpm-min', name: 'Sol# Menor (Láb)', symbol: 'G#m', category: 'Menor', frets: [4, 6, 6, 4, 4, 4], fingers: [1, 3, 4, 1, 1, 1], baseFret: 4, barre: { fret: 4, fromString: 0, toString: 5 } },
+  { id: 'asharpm-min', name: 'Lá# Menor (Sib)', symbol: 'A#m', category: 'Menor', frets: [-1, 1, 3, 3, 2, 1], fingers: [0, 1, 3, 4, 2, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
+
   // Extensões, 9ª, 6ª e Voicings Adicionais
   { id: 'c-add9', name: 'Dó com 9ª Adicionada', symbol: 'Cadd9', category: 'Extensões & 9ª', frets: [-1, 3, 2, 0, 3, 0], fingers: [0, 2, 1, 0, 3, 0] },
   { id: 'g-add9', name: 'Sol com 9ª Adicionada', symbol: 'Gadd9', category: 'Extensões & 9ª', frets: [3, 2, 0, 2, 0, 3], fingers: [2, 1, 0, 3, 0, 4] },

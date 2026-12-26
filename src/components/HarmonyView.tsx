@@ -275,13 +275,56 @@ export const HarmonyView: React.FC = () => {
           ],
     [sevenString]
   );
-  const filteredChords = useMemo(
-    () =>
-      chordCat === 'Todos' || !chordCategories.includes(chordCat)
-        ? allChords
-        : allChords.filter((c) => c.category === chordCat),
-    [allChords, chordCat, chordCategories]
-  );
+  const filteredChords = useMemo(() => {
+    const CHROMATIC_ORDER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const FLAT_TO_SHARP: Record<string, string> = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
+    const MAJOR_IDS = new Set(CHROMATIC_ORDER);
+    const MINOR_IDS = new Set(CHROMATIC_ORDER.map((r) => `${r}m`));
+
+    const rankChord = (sym: string) => {
+      const m = sym.match(/^([A-G][#b]?)/);
+      if (!m) return 99;
+      const root = FLAT_TO_SHARP[m[1]] ?? m[1];
+      const idx = CHROMATIC_ORDER.indexOf(root);
+      return idx === -1 ? 99 : idx;
+    };
+
+    const byChromatic = (list: ChordShape[]) =>
+      [...list].sort((a, b) => rankChord(a.symbol) - rankChord(b.symbol) || a.symbol.localeCompare(b.symbol));
+
+    if (sevenString) {
+      if (chordCat === 'Todos' || !chordCategories.includes(chordCat)) {
+        const ordered = chordCategories
+          .filter((c) => c !== 'Todos')
+          .flatMap((cat) => byChromatic(allChords.filter((c) => c.category === cat)));
+        const seen = new Set(ordered.map((c) => c.id));
+        return [...ordered, ...byChromatic(allChords.filter((c) => !seen.has(c.id)))];
+      }
+      return byChromatic(allChords.filter((c) => c.category === chordCat));
+    }
+
+    if (chordCat === 'Maior') {
+      return byChromatic(allChords.filter((c) => c.category === 'Maior' || MAJOR_IDS.has(c.symbol)));
+    }
+
+    if (chordCat === 'Menor') {
+      return byChromatic(allChords.filter((c) => c.category === 'Menor' || MINOR_IDS.has(c.symbol)));
+    }
+
+    if (chordCat === 'Todos' || !chordCategories.includes(chordCat)) {
+      const majors = byChromatic(allChords.filter((c) => c.category === 'Maior' || MAJOR_IDS.has(c.symbol)));
+      const minors = byChromatic(allChords.filter((c) => c.category === 'Menor' || MINOR_IDS.has(c.symbol)));
+      const shownIds = new Set([...majors, ...minors].map((c) => c.id));
+      const rest = chordCategories
+        .filter((cat) => cat !== 'Todos' && cat !== 'Maior' && cat !== 'Menor')
+        .flatMap((cat) => byChromatic(allChords.filter((c) => !shownIds.has(c.id) && c.category === cat)));
+      const finalSeen = new Set([...majors, ...minors, ...rest].map((c) => c.id));
+      const leftovers = byChromatic(allChords.filter((c) => !finalSeen.has(c.id)));
+      return [...majors, ...minors, ...rest, ...leftovers];
+    }
+
+    return byChromatic(allChords.filter((c) => c.category === chordCat));
+  }, [allChords, chordCat, chordCategories, sevenString]);
 
   const cagedCards = useMemo(
     () => CAGED_SHAPES.map((def) => ({ def, shape: transposeCagedShape(def, cagedRootIdx) })),
