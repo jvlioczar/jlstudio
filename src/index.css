@@ -469,3 +469,32 @@ input[type="range"].studio-slider::-moz-range-thumb {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  body,
+  html,
+  #root {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  header,
+  aside,
+  nav,
+  footer,
+  .no-print,
+  button.no-print {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .print-area {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

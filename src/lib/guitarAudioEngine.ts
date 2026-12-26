@@ -3,6 +3,9 @@ import { AmpModelId, AmpRigSettings, NoteTechnique } from '../types/studio';
 import { SoundfontBank, SoundfontInstrument, soundfontManager } from './soundfontLoader';
 import { physicalGuitarWorklet } from './physicalGuitarWorklet';
 import { TONE3000_DI_PREVIEWS, TONE3000_NAM_MODELS, namManager } from './namManager';
+import { DEFAULT_AMP_RIG } from './defaultAmpRig';
+
+export { DEFAULT_AMP_RIG };
 
 export function mapAmpToSoundfont(ampModel: AmpModelId, technique?: NoteTechnique): SoundfontInstrument {
   if (technique === 'palm' && ampModel !== 'acoustic-natural') {
@@ -44,27 +47,6 @@ export function mapAmpToNamPreset(ampModel: AmpModelId): string | null {
       return null;
   }
 }
-
-export const DEFAULT_AMP_RIG: AmpRigSettings = {
-  ampModel: 'british-classic',
-  pickup: 'humbucker',
-  cab: '4x12-closed',
-  gain: 52,
-  drivePedal: false,
-  driveAmount: 28,
-  bass: 52,
-  mid: 62,
-  treble: 56,
-  presence: 48,
-  chorusOn: false,
-  chorusMix: 20,
-  delayOn: true,
-  delayTimeMs: 320,
-  delayFeedback: 22,
-  delayMix: 14,
-  reverbMix: 22,
-  masterVolume: 92,
-};
 
 export const AMP_PRESETS: Array<{
   id: AmpModelId;

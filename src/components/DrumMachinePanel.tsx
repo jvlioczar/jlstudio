@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Pause, Play, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import { Download, Pause, Play, RotateCcw, Save, Sparkles, Trash2, Volume2, VolumeX } from 'lucide-react';
 import {
   cloneDrumPattern,
   DRUM_GENRES,
@@ -34,6 +34,16 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
     cloneDrumPattern(DRUM_GROOVES[0].pattern)
   );
   const [volume, setVolume] = useState(85);
+  const [swingOverride, setSwingOverride] = useState<number>(DRUM_GROOVES[0].swing);
+  const [mutedVoices, setMutedVoices] = useState<Partial<Record<DrumVoice, boolean>>>({});
+  const [savedGrooves, setSavedGrooves] = useState<Array<{ id: string; name: string; bpm: number; swing: number; pattern: DrumPatternMatrix }>>(() => {
+    try {
+      const raw = localStorage.getItem('jl_custom_drum_grooves_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [humanize, setHumanize] = useState(true);
   const [autoFill, setAutoFill] = useState(true);
   const [queueFill, setQueueFill] = useState(false);
@@ -64,6 +74,8 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
   const stateRef = useRef({
     bpm,
     volume,
+    swingOverride,
+    mutedVoices,
     humanize,
     autoFill,
     groove: activeGroove,
@@ -74,12 +86,14 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
     stateRef.current = {
       bpm,
       volume,
+      swingOverride,
+      mutedVoices,
       humanize,
       autoFill,
       groove: activeGroove,
       pattern: customPattern,
     };
-  }, [bpm, volume, humanize, autoFill, activeGroove, customPattern]);
+  }, [bpm, volume, swingOverride, mutedVoices, humanize, autoFill, activeGroove, customPattern]);
 
   useEffect(() => {
     queueFillRef.current = queueFill;
@@ -119,9 +133,13 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
       const isFill =
         queueFillRef.current || (s.autoFill && bar % 4 === 3);
 
-      const mat = isFill ? s.groove.fill : s.pattern;
+      const baseMat = isFill ? s.groove.fill : s.pattern;
+      const mat = cloneDrumPattern(baseMat);
+      for (const v of DRUM_VOICES) {
+        if (s.mutedVoices[v.id]) mat[v.id].fill(0);
+      }
       const sixteenthMs = 60000 / Math.max(30, s.bpm) / 4;
-      const swingFactor = s.groove.swing;
+      const swingFactor = s.swingOverride;
       const delayFactor =
         swingFactor > 0
           ? step % 2 === 0
@@ -166,7 +184,35 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
     if (!g) return;
     setGrooveId(g.id);
     setCustomPattern(cloneDrumPattern(g.pattern));
+    setSwingOverride(g.swing);
     onChangeBpm(g.recommendedBpm);
+  };
+
+  const handleSaveCustomGroove = () => {
+    const entry = {
+      id: `custom-${Date.now()}`,
+      name: `${activeGroove.name} (${bpm} BPM)`,
+      bpm,
+      swing: swingOverride,
+      pattern: cloneDrumPattern(customPattern),
+    };
+    const next = [entry, ...savedGrooves].slice(0, 12);
+    setSavedGrooves(next);
+    try {
+      localStorage.setItem('jl_custom_drum_grooves_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleDeleteCustomGroove = (id: string) => {
+    const next = savedGrooves.filter((g) => g.id !== id);
+    setSavedGrooves(next);
+    try {
+      localStorage.setItem('jl_custom_drum_grooves_v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
   };
 
   const toggleCell = (voice: DrumVoice, step: number) => {
@@ -288,8 +334,8 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
         {activeGroove.description}
       </div>
 
-      {/* BPM slider + volume + humanize/fill toggles */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* BPM slider + volume + Swing slider */}
+      <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
             <span>Andamento</span>
@@ -307,7 +353,7 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
         <div>
           <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
             <span className="inline-flex items-center gap-1">
-              <Volume2 className="h-3 w-3" /> Volume da Bateria
+              <Volume2 className="h-3 w-3" /> Volume
             </span>
             <span className="font-mono-tab font-semibold text-[var(--text-primary)]">{volume}%</span>
           </div>
@@ -317,6 +363,20 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
             max={100}
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
+            className="studio-slider w-full"
+          />
+        </div>
+        <div>
+          <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+            <span>Swing / Shuffle</span>
+            <span className="font-mono-tab font-semibold text-[var(--text-primary)]">{Math.round(swingOverride * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={45}
+            value={Math.round(swingOverride * 100)}
+            onChange={(e) => setSwingOverride(Number(e.target.value) / 100)}
             className="studio-slider w-full"
           />
         </div>
@@ -396,18 +456,36 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
               key={voice.id}
               className="grid grid-cols-[68px_repeat(16,minmax(0,1fr))] items-center gap-1"
             >
-              <button
-                type="button"
-                onClick={() => drumEngine.playHit(voice.id, 0.88, { volume: volume / 100, humanize: 0 })}
-                className="flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] truncate"
-                title={`Ouvir ${voice.label}`}
-              >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: voice.color }}
-                />
-                <span className="truncate">{voice.label}</span>
-              </button>
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMutedVoices((prev) => ({ ...prev, [voice.id]: !prev[voice.id] }))
+                  }
+                  className={`shrink-0 rounded p-0.5 ${
+                    mutedVoices[voice.id]
+                      ? 'text-red-500'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title={mutedVoices[voice.id] ? `Reativar ${voice.label}` : `Silenciar ${voice.label}`}
+                >
+                  {mutedVoices[voice.id] ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => drumEngine.playHit(voice.id, 0.88, { volume: volume / 100, humanize: 0 })}
+                  className={`flex items-center gap-1 rounded px-0.5 py-0.5 text-left text-[10px] font-medium hover:bg-[var(--bg-surface-2)] truncate ${
+                    mutedVoices[voice.id] ? 'opacity-40 line-through' : 'text-[var(--text-primary)]'
+                  }`}
+                  title={`Ouvir ${voice.label}`}
+                >
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: voice.color }}
+                  />
+                  <span className="truncate">{voice.label}</span>
+                </button>
+              </div>
 
               {displayMatrix[voice.id].map((vel, s) => {
                 const on = vel > 0;
@@ -448,13 +526,54 @@ export const DrumMachinePanel: React.FC<DrumMachinePanelProps> = ({
         </div>
       </div>
 
+      {/* Saved custom grooves */}
+      {savedGrooves.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-semibold text-[var(--text-muted)]">Salvas:</span>
+          {savedGrooves.map((sg) => (
+            <div key={sg.id} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomPattern(cloneDrumPattern(sg.pattern));
+                  setSwingOverride(sg.swing);
+                  onChangeBpm(sg.bpm);
+                }}
+                className="font-medium text-[var(--text-primary)] hover:text-[var(--accent-fg)]"
+              >
+                {sg.name}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteCustomGroove(sg.id)}
+                className="text-[var(--text-muted)] hover:text-red-500"
+                title="Remover levada salva"
+              >
+                <Trash2 className="h-2.5 w-2.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Bottom utility row + Play button */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
         <span>Clique nas casas para editar (caixa: normal / fantasma · chimbal: fechado / aberto)</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setCustomPattern(cloneDrumPattern(activeGroove.pattern))}
+            onClick={handleSaveCustomGroove}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
+            title="Salvar esta levada personalizada offline"
+          >
+            <Save className="h-3 w-3" /> Salvar Levada
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCustomPattern(cloneDrumPattern(activeGroove.pattern));
+              setSwingOverride(activeGroove.swing);
+            }}
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
           >
             <RotateCcw className="h-3 w-3" /> Resetar

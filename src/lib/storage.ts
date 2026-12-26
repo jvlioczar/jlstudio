@@ -5,7 +5,7 @@ import {
   SongProgress,
   StudioSettings,
 } from '../types/studio';
-import { DEFAULT_AMP_RIG } from './guitarAudioEngine';
+import { DEFAULT_AMP_RIG } from './defaultAmpRig';
 
 const KEYS = {
   SETTINGS: 'lrs_settings_v2',

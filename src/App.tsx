@@ -15,6 +15,7 @@ import {
   Moon,
   Music,
   Palette,
+  Search,
   SlidersHorizontal,
   Sun,
   Users,
@@ -35,9 +36,11 @@ import {
   StudioSettings,
   StudioTab,
 } from './types/studio';
-import { BUILTIN_SONGS } from './data/guitarLibrary';
+import { BUILTIN_SONGS, CHORD_DICTIONARY } from './data/guitarLibrary';
 import { PUBLIC_DOMAIN_SONGS } from './data/publicDomainSongs';
+import { EXTENDED_CHORDS } from './data/theoryAndStudy';
 import { GUITAR_STYLES } from './data/guitarShowcase';
+import { CommandPalette } from './components/CommandPalette';
 import {
   deleteAudioBlob,
   saveAudioBlob,
@@ -256,11 +259,27 @@ export default function App() {
     }
   });
   const [tourStep, setTourStep] = useState<number | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const allSongs = useMemo(
     () => [...BUILTIN_SONGS, ...PUBLIC_DOMAIN_SONGS, ...customSongs],
     [customSongs]
   );
+  const allSearchChords = useMemo(
+    () => [...CHORD_DICTIONARY, ...EXTENDED_CHORDS],
+    []
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Apply Dark/Light theme & customizable accent theme to <html>
   useEffect(() => {
@@ -849,6 +868,15 @@ export default function App() {
           </div>
 
           <div className="relative flex items-center gap-1.5 shrink-0 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
+              title="Busca rápida (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Buscar</span>
+            </button>
             {/* Global App Master Volume Control */}
             <div
               className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 shrink-0"
@@ -1221,6 +1249,16 @@ export default function App() {
       </nav>
 
       <OfflineIndicator />
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        songs={allSongs}
+        chords={allSearchChords}
+        onSelectSong={(id) => setActiveSongId(id)}
+        onNavigate={navigate}
+        leftHanded={settings.leftHanded}
+        onToggleLeftHanded={handleToggleLeftHanded}
+      />
       </div>
     </StudioPrefsProvider>
   );

@@ -31,6 +31,12 @@ import {
   FINGER_STYLES,
   FingerNumber,
 } from '../lib/chordFingering';
+import {
+  ChordChangeTrainerPanel,
+  ChordFinderPanel,
+  CircleOfFifthsPanel,
+} from './HarmonyExtras';
+import { TheoryChartsPanel } from './TheoryChartsPanel';
 
 const LOW_TO_HIGH_MIDI = [40, 45, 50, 55, 59, 64];
 const LOW_TO_HIGH_MIDI_7 = [35, 40, 45, 50, 55, 59, 64];
@@ -66,6 +72,7 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
   const solution =
     analysis.alternatives[altIndex % Math.max(1, analysis.alternatives.length)] ?? analysis.primary;
 
+  const { leftHanded } = useStudioPrefs();
   const baseFret = chord.baseFret ?? 1;
   const numStrings = chord.frets.length;
   const strings = Array.from({ length: numStrings }, (_, i) => i);
@@ -74,6 +81,7 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
   const startX = numStrings === 7 ? 19 : 22;
   const endX = startX + (numStrings - 1) * stepX;
   const viewWidth = endX + 18;
+  const strX = (s: number) => startX + (leftHanded ? numStrings - 1 - s : s) * stepX;
 
   // Map string indices already drawn inside a barre bar so we avoid double-labeling them awkwardly
   const barreCoveredKeys = new Set<string>();
@@ -122,9 +130,9 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
         />
       ))}
 
-      {/* Vertical strings (6 or 7 strings) */}
+      {/* Vertical strings (6 or 7 strings, mirrored when leftHanded) */}
       {strings.map((s) => {
-        const sx = startX + s * stepX;
+        const sx = strX(s);
         const isLowB = numStrings === 7 && s === 0;
         return (
           <line
@@ -144,9 +152,11 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
       {solution.barres.map((barre) => {
         if (barre.fret < baseFret || barre.fret > baseFret + 3) return null;
         const style = FINGER_STYLES[barre.finger];
-        const x = startX + barre.fromString * stepX - 6;
+        const x1 = strX(barre.fromString);
+        const x2 = strX(barre.toString);
+        const x = Math.min(x1, x2) - 6;
         const y = 22 + (barre.fret - baseFret) * 22 + 4.5;
-        const width = (barre.toString - barre.fromString) * stepX + 12;
+        const width = Math.abs(x2 - x1) + 12;
         return (
           <g key={`barre-${barre.finger}-${barre.fret}-${barre.fromString}`}>
             <rect
@@ -175,7 +185,7 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
 
       {/* Open / mute / finger-colored markers */}
       {chord.frets.map((fret, sIdx) => {
-        const cx = startX + sIdx * stepX;
+        const cx = strX(sIdx);
         if (fret === -1) {
           return (
             <text
@@ -241,7 +251,9 @@ const ChordDiagramSvg: React.FC<{ chord: ChordShape; altIndex?: number }> = ({
 
 export const HarmonyView: React.FC = () => {
   const { sevenString } = useStudioPrefs();
-  const [subTab, setSubTab] = useState<'chords' | 'caged' | 'scales' | 'field' | 'theory'>('chords');
+  const [subTab, setSubTab] = useState<
+    'chords' | 'caged' | 'charts' | 'circle' | 'finder' | 'trainer' | 'scales' | 'field' | 'theory'
+  >('chords');
   const [chordCat, setChordCat] = useState<string>('Todos');
   const [rootIdx, setRootIdx] = useState<number>(9); // A
   const [cagedRootIdx, setCagedRootIdx] = useState<number>(0); // C
@@ -428,9 +440,13 @@ export const HarmonyView: React.FC = () => {
           {[
             { id: 'chords', label: 'Acordes' },
             { id: 'caged', label: 'CAGED' },
+            { id: 'charts', label: 'Gráficos' },
+            { id: 'circle', label: 'Círculo 5ªs' },
+            { id: 'finder', label: 'Identificador' },
+            { id: 'trainer', label: 'Troca' },
             { id: 'scales', label: 'Escalas' },
-            { id: 'field', label: 'Campos Harmônicos' },
-            { id: 'theory', label: 'Teoria & Glossário' },
+            { id: 'field', label: 'Campos' },
+            { id: 'theory', label: 'Teoria' },
           ].map((item) => (
             <button
               key={item.id}
@@ -960,6 +976,22 @@ export const HarmonyView: React.FC = () => {
           </section>
         </div>
       )}
+
+      {subTab === 'charts' && <TheoryChartsPanel />}
+
+      {subTab === 'circle' && (
+        <CircleOfFifthsPanel
+          onOpenScale={(r) => {
+            setRootIdx(r);
+            setScaleId('major');
+            setSubTab('scales');
+          }}
+        />
+      )}
+
+      {subTab === 'finder' && <ChordFinderPanel />}
+
+      {subTab === 'trainer' && <ChordChangeTrainerPanel chords={allChords} />}
     </div>
   );
 };

@@ -19,6 +19,52 @@ export const EXTENDED_CHORDS: ChordShape[] = [
   { id: 'gsharpm-min', name: 'Sol# Menor (Láb)', symbol: 'G#m', category: 'Menor', frets: [4, 6, 6, 4, 4, 4], fingers: [1, 3, 4, 1, 1, 1], baseFret: 4, barre: { fret: 4, fromString: 0, toString: 5 } },
   { id: 'asharpm-min', name: 'Lá# Menor (Sib)', symbol: 'A#m', category: 'Menor', frets: [-1, 1, 3, 3, 2, 1], fingers: [0, 1, 3, 4, 2, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
 
+  // Power Chords Cromáticos Completos (complementam C5, E5, G5, A5)
+  { id: 'csharp5-pwr', name: 'Dó# Power Chord', symbol: 'C#5', category: 'Power Chord', frets: [-1, 4, 6, 6, -1, -1], fingers: [0, 1, 3, 4, 0, 0], baseFret: 4 },
+  { id: 'd5-pwr', name: 'Ré Power Chord', symbol: 'D5', category: 'Power Chord', frets: [-1, 5, 7, 7, -1, -1], fingers: [0, 1, 3, 4, 0, 0], baseFret: 5 },
+  { id: 'dsharp5-pwr', name: 'Ré# Power Chord', symbol: 'D#5', category: 'Power Chord', frets: [-1, 6, 8, 8, -1, -1], fingers: [0, 1, 3, 4, 0, 0], baseFret: 6 },
+  { id: 'f5-pwr', name: 'Fá Power Chord', symbol: 'F5', category: 'Power Chord', frets: [1, 3, 3, -1, -1, -1], fingers: [1, 3, 4, 0, 0, 0] },
+  { id: 'fsharp5-pwr', name: 'Fá# Power Chord', symbol: 'F#5', category: 'Power Chord', frets: [2, 4, 4, -1, -1, -1], fingers: [1, 3, 4, 0, 0, 0], baseFret: 2 },
+  { id: 'gsharp5-pwr', name: 'Sol# Power Chord', symbol: 'G#5', category: 'Power Chord', frets: [4, 6, 6, -1, -1, -1], fingers: [1, 3, 4, 0, 0, 0], baseFret: 4 },
+  { id: 'asharp5-pwr', name: 'Lá# Power Chord', symbol: 'A#5', category: 'Power Chord', frets: [-1, 1, 3, 3, -1, -1], fingers: [0, 1, 3, 4, 0, 0] },
+  { id: 'b5-pwr', name: 'Si Power Chord', symbol: 'B5', category: 'Power Chord', frets: [-1, 2, 4, 4, -1, -1], fingers: [0, 1, 3, 4, 0, 0], baseFret: 2 },
+
+  // Sétimas Dominantes Cromáticas Completas (complementam E7, G7, A7, B7)
+  { id: 'c7-dom', name: 'Dó com Sétima', symbol: 'C7', category: 'Sétima', frets: [-1, 3, 2, 3, 1, 0], fingers: [0, 3, 2, 4, 1, 0] },
+  { id: 'csharp7-dom', name: 'Dó# com Sétima', symbol: 'C#7', category: 'Sétima', frets: [-1, 4, 6, 4, 6, 4], fingers: [0, 1, 3, 1, 4, 1], baseFret: 4, barre: { fret: 4, fromString: 1, toString: 5 } },
+  { id: 'd7-dom', name: 'Ré com Sétima', symbol: 'D7', category: 'Sétima', frets: [-1, -1, 0, 2, 1, 2], fingers: [0, 0, 0, 2, 1, 3] },
+  { id: 'dsharp7-dom', name: 'Ré# com Sétima', symbol: 'D#7', category: 'Sétima', frets: [-1, 6, 8, 6, 8, 6], fingers: [0, 1, 3, 1, 4, 1], baseFret: 6, barre: { fret: 6, fromString: 1, toString: 5 } },
+  { id: 'f7-dom', name: 'Fá com Sétima', symbol: 'F7', category: 'Sétima', frets: [1, 3, 1, 2, 1, 1], fingers: [1, 3, 1, 2, 1, 1], barre: { fret: 1, fromString: 0, toString: 5 } },
+  { id: 'fsharp7-dom', name: 'Fá# com Sétima', symbol: 'F#7', category: 'Sétima', frets: [2, 4, 2, 3, 2, 2], fingers: [1, 3, 1, 2, 1, 1], baseFret: 2, barre: { fret: 2, fromString: 0, toString: 5 } },
+  { id: 'gsharp7-dom', name: 'Sol# com Sétima', symbol: 'G#7', category: 'Sétima', frets: [4, 6, 4, 5, 4, 4], fingers: [1, 3, 1, 2, 1, 1], baseFret: 4, barre: { fret: 4, fromString: 0, toString: 5 } },
+  { id: 'asharp7-dom', name: 'Lá# com Sétima', symbol: 'A#7', category: 'Sétima', frets: [-1, 1, 3, 1, 3, 1], fingers: [0, 1, 3, 1, 4, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
+
+  // Sétimas Maiores (maj7) Completas (complementam Cmaj7)
+  { id: 'csharpmaj7', name: 'Dó# Sétima Maior', symbol: 'C#maj7', category: 'Sus & Extensões', frets: [-1, 4, 6, 5, 6, 4], fingers: [0, 1, 3, 2, 4, 1], baseFret: 4, barre: { fret: 4, fromString: 1, toString: 5 } },
+  { id: 'dmaj7', name: 'Ré Sétima Maior', symbol: 'Dmaj7', category: 'Sus & Extensões', frets: [-1, -1, 0, 2, 2, 2], fingers: [0, 0, 0, 1, 1, 1], barre: { fret: 2, fromString: 3, toString: 5 } },
+  { id: 'dsharpmaj7', name: 'Ré# Sétima Maior', symbol: 'D#maj7', category: 'Sus & Extensões', frets: [-1, 6, 8, 7, 8, 6], fingers: [0, 1, 3, 2, 4, 1], baseFret: 6, barre: { fret: 6, fromString: 1, toString: 5 } },
+  { id: 'emaj7', name: 'Mi Sétima Maior', symbol: 'Emaj7', category: 'Sus & Extensões', frets: [0, 2, 1, 1, 0, 0], fingers: [0, 3, 1, 2, 0, 0] },
+  { id: 'fmaj7', name: 'Fá Sétima Maior', symbol: 'Fmaj7', category: 'Sus & Extensões', frets: [-1, -1, 3, 2, 1, 0], fingers: [0, 0, 3, 2, 1, 0] },
+  { id: 'fsharpmaj7', name: 'Fá# Sétima Maior', symbol: 'F#maj7', category: 'Sus & Extensões', frets: [2, -1, 3, 3, 2, -1], fingers: [1, 0, 3, 4, 2, 0], baseFret: 2 },
+  { id: 'gmaj7', name: 'Sol Sétima Maior', symbol: 'Gmaj7', category: 'Sus & Extensões', frets: [3, 2, 0, 0, 0, 2], fingers: [3, 1, 0, 0, 0, 2] },
+  { id: 'gsharpmaj7', name: 'Sol# Sétima Maior', symbol: 'G#maj7', category: 'Sus & Extensões', frets: [4, -1, 5, 5, 4, -1], fingers: [1, 0, 3, 4, 2, 0], baseFret: 4 },
+  { id: 'amaj7', name: 'Lá Sétima Maior', symbol: 'Amaj7', category: 'Sus & Extensões', frets: [-1, 0, 2, 1, 2, 0], fingers: [0, 0, 2, 1, 3, 0] },
+  { id: 'asharpmaj7', name: 'Lá# Sétima Maior', symbol: 'A#maj7', category: 'Sus & Extensões', frets: [-1, 1, 3, 2, 3, 1], fingers: [0, 1, 3, 2, 4, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
+  { id: 'bmaj7', name: 'Si Sétima Maior', symbol: 'Bmaj7', category: 'Sus & Extensões', frets: [-1, 2, 4, 3, 4, 2], fingers: [0, 1, 3, 2, 4, 1], baseFret: 2, barre: { fret: 2, fromString: 1, toString: 5 } },
+
+  // Menores com Sétima (m7) Completas (complementam Am7)
+  { id: 'cm7', name: 'Dó Menor 7', symbol: 'Cm7', category: 'Sus & Extensões', frets: [-1, 3, 5, 3, 4, 3], fingers: [0, 1, 3, 1, 2, 1], baseFret: 3, barre: { fret: 3, fromString: 1, toString: 5 } },
+  { id: 'csharpm7', name: 'Dó# Menor 7', symbol: 'C#m7', category: 'Sus & Extensões', frets: [-1, 4, 6, 4, 5, 4], fingers: [0, 1, 3, 1, 2, 1], baseFret: 4, barre: { fret: 4, fromString: 1, toString: 5 } },
+  { id: 'dm7', name: 'Ré Menor 7', symbol: 'Dm7', category: 'Sus & Extensões', frets: [-1, -1, 0, 2, 1, 1], fingers: [0, 0, 0, 2, 1, 1], barre: { fret: 1, fromString: 4, toString: 5 } },
+  { id: 'dsharpm7', name: 'Ré# Menor 7', symbol: 'D#m7', category: 'Sus & Extensões', frets: [-1, 6, 8, 6, 7, 6], fingers: [0, 1, 3, 1, 2, 1], baseFret: 6, barre: { fret: 6, fromString: 1, toString: 5 } },
+  { id: 'em7', name: 'Mi Menor 7', symbol: 'Em7', category: 'Sus & Extensões', frets: [0, 2, 0, 0, 0, 0], fingers: [0, 1, 0, 0, 0, 0] },
+  { id: 'fm7', name: 'Fá Menor 7', symbol: 'Fm7', category: 'Sus & Extensões', frets: [1, 3, 1, 1, 1, 1], fingers: [1, 3, 1, 1, 1, 1], barre: { fret: 1, fromString: 0, toString: 5 } },
+  { id: 'fsharpm7', name: 'Fá# Menor 7', symbol: 'F#m7', category: 'Sus & Extensões', frets: [2, 4, 2, 2, 2, 2], fingers: [1, 3, 1, 1, 1, 1], baseFret: 2, barre: { fret: 2, fromString: 0, toString: 5 } },
+  { id: 'gm7', name: 'Sol Menor 7', symbol: 'Gm7', category: 'Sus & Extensões', frets: [3, 5, 3, 3, 3, 3], fingers: [1, 3, 1, 1, 1, 1], baseFret: 3, barre: { fret: 3, fromString: 0, toString: 5 } },
+  { id: 'gsharpm7', name: 'Sol# Menor 7', symbol: 'G#m7', category: 'Sus & Extensões', frets: [4, 6, 4, 4, 4, 4], fingers: [1, 3, 1, 1, 1, 1], baseFret: 4, barre: { fret: 4, fromString: 0, toString: 5 } },
+  { id: 'asharpm7', name: 'Lá# Menor 7', symbol: 'A#m7', category: 'Sus & Extensões', frets: [-1, 1, 3, 1, 2, 1], fingers: [0, 1, 3, 1, 2, 1], baseFret: 1, barre: { fret: 1, fromString: 1, toString: 5 } },
+  { id: 'bm7', name: 'Si Menor 7', symbol: 'Bm7', category: 'Sus & Extensões', frets: [-1, 2, 4, 2, 3, 2], fingers: [0, 1, 3, 1, 2, 1], baseFret: 2, barre: { fret: 2, fromString: 1, toString: 5 } },
+
   // Extensões, 9ª, 6ª e Voicings Adicionais
   { id: 'c-add9', name: 'Dó com 9ª Adicionada', symbol: 'Cadd9', category: 'Extensões & 9ª', frets: [-1, 3, 2, 0, 3, 0], fingers: [0, 2, 1, 0, 3, 0] },
   { id: 'g-add9', name: 'Sol com 9ª Adicionada', symbol: 'Gadd9', category: 'Extensões & 9ª', frets: [3, 2, 0, 2, 0, 3], fingers: [2, 1, 0, 3, 0, 4] },

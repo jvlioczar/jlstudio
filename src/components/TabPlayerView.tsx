@@ -12,10 +12,13 @@ import {
   Pause,
   Piano,
   Play,
+  Printer,
   Repeat,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Square,
+  Star,
   Trash2,
   Upload,
   Volume2,
@@ -219,11 +222,106 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
   const [countInLeft, setCountInLeft] = useState<number | null>(null);
   const [beatFlash, setBeatFlash] = useState<number>(0);
 
-  // Loop A-B (Opt in / Opt out)
+  // Loop A-B (Opt in / Opt out) & Speed Trainer
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [loopStart, setLoopStart] = useState<number | null>(songProgress?.loopStartCol ?? null);
   const [loopEnd, setLoopEnd] = useState<number | null>(songProgress?.loopEndCol ?? null);
   const [loopSelectionMode, setLoopSelectionMode] = useState<'none' | 'in' | 'out'>('none');
+  const [speedTrainerOn, setSpeedTrainerOn] = useState(false);
+  const [transposeSemi, setTransposeSemi] = useState(0); // -6..+6 semitones / capo
+  const loopTrainerCountRef = useRef(0);
+
+  // Song Library Search, Filter, Favorites & Setlists (localStorage)
+  const [libQuery, setLibQuery] = useState('');
+  const [libFilter, setLibFilter] = useState<'all' | 'fav' | 'classic' | 'blues' | 'rock' | 'folk'>('all');
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('jl_fav_songs_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [setlists, setSetlists] = useState<Array<{ id: string; name: string; songIds: string[] }>>(() => {
+    try {
+      const raw = localStorage.getItem('jl_setlists_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeSetlistId, setActiveSetlistId] = useState<string | null>(null);
+  const [newSetlistName, setNewSetlistName] = useState('');
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem('jl_fav_songs_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const createSetlist = () => {
+    const clean = newSetlistName.trim();
+    if (!clean) return;
+    const item = { id: `sl-${Date.now()}`, name: clean, songIds: [song.id] };
+    const next = [...setlists, item];
+    setSetlists(next);
+    setActiveSetlistId(item.id);
+    setNewSetlistName('');
+    try {
+      localStorage.setItem('jl_setlists_v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleSongInSetlist = (setlistId: string, songId: string) => {
+    setSetlists((prev) => {
+      const next = prev.map((sl) =>
+        sl.id !== setlistId
+          ? sl
+          : {
+              ...sl,
+              songIds: sl.songIds.includes(songId)
+                ? sl.songIds.filter((x) => x !== songId)
+                : [...sl.songIds, songId],
+            }
+      );
+      try {
+        localStorage.setItem('jl_setlists_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const filteredLibrarySongs = useMemo(() => {
+    const q = libQuery.trim().toLowerCase();
+    const activeSl = activeSetlistId ? setlists.find((x) => x.id === activeSetlistId) : null;
+    return songs.filter((item) => {
+      if (activeSl && !activeSl.songIds.includes(item.id)) return false;
+      if (libFilter === 'fav' && !favorites.includes(item.id)) return false;
+      const st = item.style.toLowerCase();
+      if (libFilter === 'classic' && !/(clássico|classico|choro)/.test(st)) return false;
+      if (libFilter === 'blues' && !/(blues|ragtime)/.test(st)) return false;
+      if (libFilter === 'folk' && !/(folk|tradicional|bluegrass|creative)/.test(st)) return false;
+      if (libFilter === 'rock' && !/(rock|metal|hard|shred|pop)/.test(st)) return false;
+      if (q) {
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.artist.toLowerCase().includes(q) ||
+          st.includes(q)
+        );
+      }
+      return true;
+    });
+  }, [songs, libQuery, libFilter, favorites, activeSetlistId, setlists]);
 
   // Audio Sync (Backing track)
   const [synthVolume, setSynthVolume] = useState(100);
@@ -370,6 +468,8 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     selectedDrumGrooveId,
     drumFillOn,
     guitarAudioOn,
+    speedTrainerOn,
+    transposeSemi,
     loopEnabled,
     loopStart,
     loopEnd,
@@ -400,6 +500,8 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
       selectedDrumGrooveId,
       drumFillOn,
       guitarAudioOn,
+      speedTrainerOn,
+      transposeSemi,
       loopEnabled,
       loopStart,
       loopEnd,
@@ -429,6 +531,8 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     selectedDrumGrooveId,
     drumFillOn,
     guitarAudioOn,
+    speedTrainerOn,
+    transposeSemi,
     loopEnabled,
     loopStart,
     loopEnd,
@@ -544,9 +648,9 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
         const volScale = (s.synthVolume / 100) * gainMult * (notes.length > 2 ? 0.85 : 1.0);
         notes.forEach((n, i) => {
           const openBase = s.tuningMidi[n.string] ?? (n.string === 6 ? 35 : STANDARD_TUNING_MIDI[n.string]);
-          const midi = openBase + n.fret;
+          const midi = openBase + n.fret + s.transposeSemi;
           const targetMidi =
-            n.targetFret !== undefined ? openBase + n.targetFret : undefined;
+            n.targetFret !== undefined ? openBase + n.targetFret + s.transposeSemi : undefined;
           guitarEngine.playGuitarNote(midi, {
             durationSec: noteDurSec * durMult,
             technique: n.technique,
@@ -612,6 +716,13 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
           masteryPercent: Math.min(100, prev.masteryPercent + (s.speed >= 1 ? 4 : 2)),
           lastPracticedAt: Date.now(),
         }));
+        if (s.speedTrainerOn && s.speed < 1.0) {
+          loopTrainerCountRef.current += 1;
+          if (loopTrainerCountRef.current % 2 === 0) {
+            const nextSpeed = Math.min(1.0, Math.round((s.speed + 0.05) * 100) / 100);
+            setSpeed(nextSpeed);
+          }
+        }
         if (backingAudioRef.current && backingUrl) {
           const beatSec = 60 / Math.max(25, s.bpm);
           const loopStartSec = (s.loopStart! / Math.max(1, s.stepsPerBeat)) * beatSec + s.backingOffsetMs / 1000;
@@ -1154,27 +1265,117 @@ E|0---------------|--------3-0-----|`);
           </div>
         )}
 
-        {/* Collapsible Song Library */}
+        {/* Collapsible Song Library with Search, Filters, Favorites & Setlists */}
         {showLibrary && (
-          <div className="border-t border-[var(--border-hairline)] pt-4">
-            <div className="mb-3 flex items-center justify-between">
+          <div className="border-t border-[var(--border-hairline)] pt-4 flex flex-col gap-3 no-print">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--text-primary)]">
-                Suas Músicas e Riffs (Salvo Offline)
+                Biblioteca de Músicas ({filteredLibrarySongs.length}/{songs.length})
               </span>
-              <button
-                type="button"
-                onClick={handleNewEmptySong}
-                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-              >
-                <Plus className="h-3 w-3" />
-                Nova Tab
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
+                  title="Imprimir ou salvar tablatura em PDF"
+                >
+                  <Printer className="h-3 w-3" /> PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNewEmptySong}
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                >
+                  <Plus className="h-3 w-3" />
+                  Nova Tab
+                </button>
+              </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {songs.map((item) => {
+
+            {/* Search + Category chips */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  value={libQuery}
+                  onChange={(e) => setLibQuery(e.target.value)}
+                  placeholder="Buscar música, compositor ou estilo..."
+                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 pl-8 pr-3 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: 'all', label: 'Todas' },
+                    { id: 'fav', label: 'Favoritas' },
+                    { id: 'classic', label: 'Clássico' },
+                    { id: 'blues', label: 'Blues' },
+                    { id: 'folk', label: 'Folk/CC' },
+                    { id: 'rock', label: 'Rock' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setLibFilter(f.id);
+                      setActiveSetlistId(null);
+                    }}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                      libFilter === f.id && !activeSetlistId
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Setlists row */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[var(--text-muted)]">Setlists:</span>
+              {setlists.map((sl) => (
+                <button
+                  key={sl.id}
+                  type="button"
+                  onClick={() => setActiveSetlistId(activeSetlistId === sl.id ? null : sl.id)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                    activeSetlistId === sl.id
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {sl.name} ({sl.songIds.length})
+                </button>
+              ))}
+              <div className="inline-flex items-center gap-1">
+                <input
+                  value={newSetlistName}
+                  onChange={(e) => setNewSetlistName(e.target.value)}
+                  placeholder="Nova lista..."
+                  className="w-28 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={createSetlist}
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+                >
+                  + Lista
+                </button>
+              </div>
+            </div>
+
+            <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredLibrarySongs.map((item) => {
                 const p = progressMap[item.id];
                 const isSelected = item.id === song.id;
+                const isFav = favorites.includes(item.id);
+                const inActiveSl = activeSetlistId
+                  ? setlists.find((x) => x.id === activeSetlistId)?.songIds.includes(item.id)
+                  : false;
                 return (
                   <div
                     key={item.id}
@@ -1186,6 +1387,14 @@ E|0---------------|--------3-0-----|`);
                   >
                     <button
                       type="button"
+                      onClick={() => toggleFavorite(item.id)}
+                      className={`shrink-0 p-1 ${isFav ? 'text-amber-400' : 'text-[var(--text-muted)] hover:text-amber-400'}`}
+                      title={isFav ? 'Remover dos favoritos' : 'Favoritar música'}
+                    >
+                      <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         onSelectSong(item.id);
                         setShowLibrary(false);
@@ -1195,11 +1404,21 @@ E|0---------------|--------3-0-----|`);
                       <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
                         {item.title}
                       </div>
-                      <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                        {item.style} · <span className="font-mono-tab">{item.bpm} BPM</span> ·{' '}
+                      <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                        {item.artist} · <span className="font-mono-tab">{item.bpm} BPM</span> ·{' '}
                         <span className="font-mono-tab">{p?.masteryPercent ?? 0}%</span>
                       </div>
                     </button>
+                    {activeSetlistId && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSongInSetlist(activeSetlistId, item.id)}
+                        className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-fg)] hover:bg-[var(--bg-surface-2)]"
+                        title={inActiveSl ? 'Remover da setlist' : 'Adicionar à setlist'}
+                      >
+                        {inActiveSl ? '✓' : '+'}
+                      </button>
+                    )}
                     {item.source !== 'builtin' && (
                       <button
                         type="button"
@@ -1541,6 +1760,50 @@ E|0---------------|--------3-0-----|`);
                 Limpar
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                loopTrainerCountRef.current = 0;
+                setSpeedTrainerOn((v) => !v);
+              }}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                speedTrainerOn
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+              }`}
+              title="Aumenta +5% de velocidade a cada 2 voltas no Loop A–B até 1.0x"
+            >
+              Speed Trainer {speedTrainerOn ? 'ON' : 'OFF'}
+            </button>
+            <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-xs">
+              <span className="text-[var(--text-muted)]">Capo/Tom:</span>
+              <button
+                type="button"
+                onClick={() => setTransposeSemi((v) => Math.max(-6, v - 1))}
+                className="px-1 font-bold text-[var(--text-primary)] hover:text-[var(--accent-fg)]"
+              >
+                −
+              </button>
+              <span className="min-w-[2.2rem] text-center font-mono-tab font-semibold text-[var(--text-primary)]">
+                {transposeSemi > 0 ? `+${transposeSemi}` : transposeSemi}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTransposeSemi((v) => Math.min(6, v + 1))}
+                className="px-1 font-bold text-[var(--text-primary)] hover:text-[var(--accent-fg)]"
+              >
+                +
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap shrink-0 no-print"
+              title="Imprimir tablatura ou salvar em PDF"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              PDF
+            </button>
           </div>
         </div>
 

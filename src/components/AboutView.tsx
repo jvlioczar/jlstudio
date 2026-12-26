@@ -301,10 +301,43 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
             <span>
-              <strong className="text-[var(--text-primary)]">Privacidade & Modo Offline:</strong> Seus progressos, músicas, gravações MP3/WAV, bancos de samples e modelos NAM/IR ficam salvos localmente no seu dispositivo.
+              <strong className="text-[var(--text-primary)]">Privacidade & Modo Offline:</strong> Seus progressos, músicas, gravações MP3/WAV, bancos de samples e modelos NAM/IR ficam salvos localmente no seu dispositivo (com exportação/importação de backup em JSON na aba Progresso).
             </span>
           </li>
         </ul>
+      </div>
+
+      {/* Public Domain & Creative Commons Guide */}
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+        <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+          Acervo em Domínio Público &amp; Creative Commons
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Todas as tablaturas clássicas, de blues, choro e folk incluídas no app são <strong>arranjos didáticos originais</strong> feitos para o JL Guitar Studio — sem cópia de transcrições modernas, edições comerciais ou gravações recentes. Para estudar partituras históricas completas e faixas livres:
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <a
+            href="https://imslp.org/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+          >
+            <span>IMSLP (Partituras em Domínio Público)</span>
+            <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+          </a>
+          <a
+            href="https://www.mutopiaproject.org/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+          >
+            <span>Mutopia Project (Violão Clássico Livre)</span>
+            <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+          </a>
+        </div>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          Dica de licenças Creative Commons: <strong>CC-BY</strong> (ex.: Scott Buckley, Jonathan Coulton) permite usar e adaptar dando crédito ao autor; <strong>CC BY-NC-SA</strong> (ex.: <em>Ghosts I–IV</em> e <em>V–VI</em> do Nine Inch Nails) permite uso não comercial mantendo a mesma licença.
+        </p>
       </div>
     </div>
   );

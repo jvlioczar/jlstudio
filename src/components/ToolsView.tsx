@@ -3,6 +3,7 @@ import { Mic, MicOff, Pause, Play, Volume2 } from 'lucide-react';
 import { guitarEngine } from '../lib/guitarAudioEngine';
 import { NOTE_NAMES, TUNING_PRESETS } from '../data/guitarLibrary';
 import { DrumMachinePanel } from './DrumMachinePanel';
+import { AudioLooperPanel, BassDrumJamPanel } from './JamLooperPanel';
 
 interface ToolsViewProps {
   metronomeSound: 'wood' | 'digital' | 'rimshot' | 'cowbell';
@@ -97,7 +98,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   onLogPractice,
 }) => {
   /* --- Metronome / Drums state --- */
-  const [rhythmMode, setRhythmMode] = useState<'metronome' | 'drums'>('drums');
+  const [rhythmMode, setRhythmMode] = useState<'drums' | 'metronome' | 'jam' | 'looper'>('drums');
   const [bpm, setBpm] = useState(112);
   const [timeSig, setTimeSig] = useState('4/4');
   const [subdivision, setSubdivision] = useState(1); // 1, 2, 3, 4
@@ -274,40 +275,49 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                {rhythmMode === 'drums' ? 'Bateria de Estúdio' : 'Metrônomo de Estúdio'}
+                {rhythmMode === 'drums'
+                  ? 'Bateria & Sequenciador'
+                  : rhythmMode === 'jam'
+                    ? 'Jam Track (Baixo + Bateria)'
+                    : rhythmMode === 'looper'
+                      ? 'Looper de Áudio Real'
+                      : 'Metrônomo de Estúdio'}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 {rhythmMode === 'drums'
-                  ? 'Levadas realistas com viradas, humanização e exportação MIDI'
-                  : 'Subdivisões, acentuação personalizada e Tap Tempo'}
+                  ? 'Levadas realistas, swing, mixer por peça, grooves salvos e MIDI'
+                  : rhythmMode === 'jam'
+                    ? 'Progressões com linha de baixo e bateria sincronizados para solar'
+                    : rhythmMode === 'looper'
+                      ? 'Grave sua base real pelo microfone/interface e toque por cima'
+                      : 'Subdivisões, acentuação personalizada e Tap Tempo'}
               </p>
             </div>
-            <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMetRunning(false);
-                  setRhythmMode('drums');
-                }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  rhythmMode === 'drums'
-                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                Bateria
-              </button>
-              <button
-                type="button"
-                onClick={() => setRhythmMode('metronome')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  rhythmMode === 'metronome'
-                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                Metrônomo
-              </button>
+            <div className="flex flex-wrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
+              {(
+                [
+                  { id: 'drums', label: 'Bateria' },
+                  { id: 'metronome', label: 'Metrônomo' },
+                  { id: 'jam', label: 'Jam Baixo' },
+                  { id: 'looper', label: 'Looper' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    if (tab.id !== 'metronome') setIsMetRunning(false);
+                    setRhythmMode(tab.id);
+                  }}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    rhythmMode === tab.id
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -319,6 +329,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
               onLogPractice={onLogPractice}
               active={rhythmMode === 'drums'}
             />
+          ) : rhythmMode === 'jam' ? (
+            <BassDrumJamPanel active={rhythmMode === 'jam'} onLogPractice={onLogPractice} />
+          ) : rhythmMode === 'looper' ? (
+            <AudioLooperPanel />
           ) : (
             <>
               <div className="mt-4 flex justify-end">
