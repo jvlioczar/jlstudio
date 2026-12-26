@@ -1,6 +1,6 @@
 {
   "name": "Luciano Guitar Studio",
-  "description": "Estúdio completo para guitarristas com player de tablatura em tempo real, importação Guitar Pro e MIDI, simulador de amplificadores e distorções, loop A-B, exercícios, metrônomo, afinador cromático, gravador com exportação MP3 e modo offline.",
+  "description": "Estúdio no navegador para guitarristas e violonistas com tablatura, Guitar Roll, amp NAM/IR, 108 acordes, gráficos de intervalos, jam e gravador MP3.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
