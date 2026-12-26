@@ -280,10 +280,13 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
                 key={g.id}
                 type="button"
                 onClick={() => {
+                  const clickId = Date.now();
+                  (window as unknown as { __jlLastGuitarClick?: number }).__jlLastGuitarClick = clickId;
                   onSelectGuitarStyle(g.id, g.rigPatch);
                   const nextRig = { ...ampRig, ...g.rigPatch };
                   guitarEngine.unlockAutoNamForPreset();
                   void guitarEngine.prepareRigAndSoundfont(nextRig).then(() => {
+                    if ((window as unknown as { __jlLastGuitarClick?: number }).__jlLastGuitarClick !== clickId) return;
                     guitarEngine.applyRigSettings(nextRig, true);
                     guitarEngine.playChord(g.sampleNotes.slice(0, 4), true, 1.3, 0.76);
                   });

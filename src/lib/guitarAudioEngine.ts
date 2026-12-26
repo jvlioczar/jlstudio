@@ -288,6 +288,7 @@ class GuitarAudioEngine {
   private autoRealisticNam = true;
   private userNamLock = false;
   private namAutoFailed = new Set<string>();
+  private namAutoRequestId = 0;
   private diSource: AudioBufferSourceNode | null = null;
   private diBufferCache = new Map<string, AudioBuffer>();
   private diStopListeners = new Set<(playingId: string | null) => void>();
@@ -397,7 +398,7 @@ class GuitarAudioEngine {
     this.preloadStarted = true;
     const priority = mapAmpToSoundfont(this.settings.ampModel);
     void soundfontManager.preloadAll(ctx, priority);
-    if (this.autoRealisticNam && namManager.getState().activeModelId === null) {
+    if (this.autoRealisticNam && !this.userNamLock && namManager.getState().activeModelId === null) {
       const targetNam = mapAmpToNamPreset(this.settings.ampModel);
       if (targetNam) {
         void this.setNamPreset(targetNam, { auto: true });
@@ -453,7 +454,8 @@ class GuitarAudioEngine {
 
   private syncNamMix(immediate = true): void {
     if (!this.ctx || !this.namDryGain || !this.namWetGain) return;
-    const active = namManager.isNamActive() && this.namConnected;
+    const bypassForAcoustic = !this.userNamLock && this.settings.ampModel === 'acoustic-natural';
+    const active = namManager.isNamActive() && this.namConnected && !bypassForAcoustic;
     const isClean = this.settings.ampModel === 'clean-fender' || this.settings.ampModel === 'acoustic-natural';
     const now = this.ctx.currentTime;
     const dryTarget = active ? 0 : 1;
@@ -493,6 +495,7 @@ class GuitarAudioEngine {
   }
 
   public async setNamPreset(id: string | null, opts?: { auto?: boolean }): Promise<boolean> {
+    const reqId = ++this.namAutoRequestId;
     if (!opts?.auto) {
       // Explicit user choice in AmpRigPanel locks their exact chosen .nam (or Off) across the entire studio
       this.userNamLock = true;
@@ -500,6 +503,11 @@ class GuitarAudioEngine {
     }
     const ctx = this.ensureContext();
     const ok = await namManager.loadPresetModel(ctx, id);
+    // Ignore stale async auto-NAM loads if the user already switched amps/guitars (e.g. to Violão)
+    if (opts?.auto && reqId !== this.namAutoRequestId) {
+      this.syncNamMix(true);
+      return false;
+    }
     this.ensureNamWired();
 
     // Auto-pair the matching real speaker cabinet IR so the .nam head always sounds full and studio-mic'd
@@ -510,6 +518,10 @@ class GuitarAudioEngine {
         if (!this.customCabIrBuffer || (opts?.auto && curIr !== 'custom' && curIr !== preset.defaultCabId)) {
           await this.setRealCabIrPreset(preset.defaultCabId);
         }
+      }
+      if (opts?.auto && reqId !== this.namAutoRequestId) {
+        this.syncNamMix(true);
+        return false;
       }
       // Make sure clean DI SoundFont is ready for live riffs/tabs through NAM
       if (this.useRealSoundfonts && !soundfontManager.isLoaded('electric_guitar_clean')) {
@@ -759,6 +771,11 @@ class GuitarAudioEngine {
     nextRig?: AmpRigSettings,
     opts?: { includeMuted?: boolean; timeoutMs?: number; isPreview?: boolean }
   ): Promise<boolean> {
+    // Apply target rig BEFORE ensureContext() so the initial preload prioritizes the
+    // clicked instrument (e.g. Violão / acoustic_guitar_steel) instead of booting JCM800 first.
+    if (nextRig) {
+      this.settings = nextRig;
+    }
     const ctx = this.ensureContext();
     const targetRig = nextRig ?? this.settings;
     if (nextRig) {
@@ -823,8 +840,14 @@ class GuitarAudioEngine {
           return ok;
         });
         tasks.push(loadTask);
-      } else if (targetNam === null && curNam.activeModelId !== null && curNam.activeModelId !== 'custom') {
-        await this.setNamPreset(null, { auto: true });
+      } else if (targetNam === null) {
+        // Cancel any in-flight auto-NAM download immediately and bypass electric amp for Violão
+        this.namAutoRequestId++;
+        if (curNam.activeModelId !== null && curNam.activeModelId !== 'custom') {
+          await this.setNamPreset(null, { auto: true });
+        } else {
+          this.syncNamMix(true);
+        }
       }
     }
 
@@ -1600,7 +1623,8 @@ class GuitarAudioEngine {
 
     // When a real TONE3000 NAM amp is active, feed warm, clean DI guitar samples (never pre-distorted GM!)
     // calibrated to the exact RMS of real studio DI WAVs into NamNode -> IrNode (real cab).
-    const namActive = namManager.isNamActive() && this.namConnected && !!this.namInBus;
+    const bypassNamForAcoustic = !this.userNamLock && this.settings.ampModel === 'acoustic-natural';
+    const namActive = namManager.isNamActive() && this.namConnected && !!this.namInBus && !bypassNamForAcoustic;
     const preferWarmJazz =
       this.settings.ampModel === 'crunch-blues' ||
       (this.settings.ampModel === 'clean-fender' && this.settings.pickup === 'humbucker');
@@ -1627,15 +1651,18 @@ class GuitarAudioEngine {
         activeSf = preferredSf;
       } else {
         void soundfontManager.loadInstrument(ctx, preferredSf);
-        if (preferredSf !== primarySf && soundfontManager.isLoaded(primarySf)) {
-          activeSf = primarySf;
-          emulatedPalm = tech === 'palm';
-        } else if (soundfontManager.isLoaded('electric_guitar_clean')) {
-          activeSf = 'electric_guitar_clean';
-          emulatedPalm = tech === 'palm';
-        } else if (soundfontManager.isLoaded('electric_guitar_jazz')) {
-          activeSf = 'electric_guitar_jazz';
-          emulatedPalm = tech === 'palm';
+        // Never substitute an electric guitar SoundFont while acoustic steel guitar is loading
+        if (preferredSf !== 'acoustic_guitar_steel') {
+          if (preferredSf !== primarySf && soundfontManager.isLoaded(primarySf)) {
+            activeSf = primarySf;
+            emulatedPalm = tech === 'palm';
+          } else if (soundfontManager.isLoaded('electric_guitar_clean')) {
+            activeSf = 'electric_guitar_clean';
+            emulatedPalm = tech === 'palm';
+          } else if (soundfontManager.isLoaded('electric_guitar_jazz')) {
+            activeSf = 'electric_guitar_jazz';
+            emulatedPalm = tech === 'palm';
+          }
         }
       }
 
