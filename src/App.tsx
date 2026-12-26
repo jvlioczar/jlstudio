@@ -645,7 +645,7 @@ export default function App() {
             className="flex items-center gap-2.5 text-left"
           >
             <img
-              src="/icon.svg"
+              src={`${import.meta.env.BASE_URL}icon.svg`}
               alt="JL Guitar Studio"
               className="h-8 w-8 rounded-xl shrink-0 ring-1 ring-[var(--border-hairline)] shadow-sm"
             />

@@ -46,7 +46,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <img
-            src="/icon.svg"
+            src={`${import.meta.env.BASE_URL}icon.svg`}
             alt="JL Guitar Studio"
             className="h-12 w-12 rounded-2xl border border-[var(--border-hairline)]"
           />

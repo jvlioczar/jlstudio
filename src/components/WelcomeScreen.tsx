@@ -67,7 +67,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           />
           <div className="relative z-10 flex items-center gap-4 p-6 sm:p-8">
             <img
-              src="/icon.svg"
+              src={`${import.meta.env.BASE_URL}icon.svg`}
               alt="Logo JL Guitar Studio"
               className="h-12 w-12 rounded-2xl shadow-lg ring-2 ring-white/70 dark:ring-white/20"
             />
