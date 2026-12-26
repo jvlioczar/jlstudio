@@ -36,6 +36,7 @@ import {
   StudioTab,
 } from './types/studio';
 import { BUILTIN_SONGS } from './data/guitarLibrary';
+import { PUBLIC_DOMAIN_SONGS } from './data/publicDomainSongs';
 import { GUITAR_STYLES } from './data/guitarShowcase';
 import {
   deleteAudioBlob,
@@ -256,7 +257,10 @@ export default function App() {
   });
   const [tourStep, setTourStep] = useState<number | null>(null);
 
-  const allSongs = useMemo(() => [...BUILTIN_SONGS, ...customSongs], [customSongs]);
+  const allSongs = useMemo(
+    () => [...BUILTIN_SONGS, ...PUBLIC_DOMAIN_SONGS, ...customSongs],
+    [customSongs]
+  );
 
   // Apply Dark/Light theme & customizable accent theme to <html>
   useEffect(() => {
@@ -635,7 +639,7 @@ export default function App() {
   const currentMeta = TAB_TITLES[activeTab];
 
   const SidebarContent = (
-    <div className="studio-sidebar flex h-full flex-col justify-between">
+    <div className="studio-sidebar flex h-full flex-col justify-between overflow-y-auto overscroll-contain">
       <div>
         {/* Brand */}
         <div className="flex h-14 items-center justify-between border-b border-[var(--border-hairline)] px-4">
@@ -808,7 +812,13 @@ export default function App() {
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[82vw] border-r border-[var(--border-hairline)] shadow-2xl">
+          <aside
+            className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto border-r border-[var(--border-hairline)] shadow-2xl"
+            style={{
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            }}
+          >
             {SidebarContent}
           </aside>
         </div>
@@ -817,12 +827,12 @@ export default function App() {
       {/* Main Workspace Area */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
         {/* Top Studio Toolbar */}
-        <header className="studio-header sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="studio-header sticky top-0 z-30 flex min-h-[3.5rem] items-center justify-between gap-2 border-b px-3 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:hidden"
               aria-label="Abrir menu"
             >
               <Menu className="h-4 w-4" />
@@ -838,7 +848,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative flex items-center gap-2 shrink-0">
+          <div className="relative flex items-center gap-1.5 shrink-0 sm:gap-2">
             {/* Global App Master Volume Control */}
             <div
               className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 shrink-0"
@@ -931,7 +941,7 @@ export default function App() {
 
             {showThemePicker && (
               <div
-                className="absolute right-0 top-11 z-50 w-56 rounded-xl border border-[var(--border-strong)] p-3 shadow-2xl"
+                className="absolute right-0 top-12 z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--border-strong)] p-3 shadow-2xl"
                 style={{
                   backgroundColor: settings.darkMode ? '#0d121d' : '#ffffff',
                   backdropFilter: 'none',
@@ -969,23 +979,23 @@ export default function App() {
         </header>
 
         {/* Aurora Glassmorphic Canvas Content */}
-        <main className="studio-canvas flex-1 p-4 pb-24 sm:p-6 lg:pb-8">
+        <main className="studio-canvas flex-1 p-3 pb-24 sm:p-6 lg:pb-8">
           <div className="mx-auto max-w-[1360px]">
             {activeTab === 'rig' && (
               <>
-                <div className="aurora-curtain relative mb-6 overflow-hidden rounded-[28px] border border-white/70 dark:border-blue-500/20 shadow-[0_22px_50px_-24px_rgba(124,72,196,0.34)] dark:shadow-[0_22px_50px_-24px_rgba(15,35,86,0.68)]">
+                <div className="aurora-curtain relative mb-4 overflow-hidden rounded-2xl border border-white/70 dark:border-blue-500/20 shadow-[0_22px_50px_-24px_rgba(124,72,196,0.34)] dark:shadow-[0_22px_50px_-24px_rgba(15,35,86,0.68)] sm:mb-6 sm:rounded-[28px]">
                   <img
                     src={STUDIO_HERO_IMG}
                     alt="Estúdio de guitarra com amplificador valvulado"
                     referrerPolicy="no-referrer"
                     className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-[0.14] mix-blend-multiply dark:opacity-[0.22] dark:mix-blend-screen"
                   />
-                  <div className="relative z-10 flex flex-col gap-4 px-6 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">
-                    <div className="min-w-0 max-w-4xl">
-                      <div className="text-xs font-medium text-[var(--text-secondary)]">
+                  <div className="relative z-10 flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">
+                    <div className="min-w-0 max-w-4xl flex-1">
+                      <div className="text-[11px] font-medium text-[var(--text-secondary)] sm:text-xs">
                         JL Guitar Studio · Áudio NAM & SoundFonts Offline
                       </div>
-                      <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl lg:text-[28px] lg:whitespace-nowrap">
+                      <h2 className="mt-1.5 font-display text-xl font-bold leading-tight tracking-tight text-[var(--text-primary)] [text-wrap:balance] sm:text-2xl lg:text-[26px] xl:text-[28px]">
                         Seu estúdio para entender e aprender guitarra
                       </h2>
                       <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
@@ -995,11 +1005,11 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleQuickAudition}
-                      className="accent-btn-glow inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[var(--accent-text)] transition-transform hover:scale-105 active:scale-95"
+                      className="accent-btn-glow inline-flex h-12 w-12 shrink-0 items-center justify-center self-start rounded-full text-[var(--accent-text)] transition-transform hover:scale-105 active:scale-95 sm:h-14 sm:w-14 sm:self-center"
                       title="Ouvir timbre atual"
                       aria-label="Ouvir timbre atual"
                     >
-                      <Volume2 className="h-6 w-6" />
+                      <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />
                     </button>
                   </div>
                 </div>
@@ -1173,7 +1183,8 @@ export default function App() {
       {/* Floating Aurora Glass Mobile Dock (inspired by reference 3-button glass dock) */}
       <nav
         aria-label="Navegação rápida mobile"
-        className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/75 dark:border-white/15 bg-[var(--bg-header)] px-2.5 py-2 shadow-[0_18px_42px_-12px_rgba(116,74,186,0.34)] backdrop-blur-2xl lg:hidden"
+        className="fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/75 dark:border-white/15 bg-[var(--bg-header)] px-2.5 py-2 shadow-[0_18px_42px_-12px_rgba(116,74,186,0.34)] backdrop-blur-2xl lg:hidden"
+        style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         <button
           type="button"

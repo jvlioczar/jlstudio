@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Pause, Play, Volume2 } from 'lucide-react';
 import { guitarEngine } from '../lib/guitarAudioEngine';
 import { NOTE_NAMES, TUNING_PRESETS } from '../data/guitarLibrary';
+import { DrumMachinePanel } from './DrumMachinePanel';
 
 interface ToolsViewProps {
   metronomeSound: 'wood' | 'digital' | 'rimshot' | 'cowbell';
@@ -95,8 +96,9 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   onChangeTunerPreset,
   onLogPractice,
 }) => {
-  /* --- Metronome state --- */
-  const [bpm, setBpm] = useState(110);
+  /* --- Metronome / Drums state --- */
+  const [rhythmMode, setRhythmMode] = useState<'metronome' | 'drums'>('drums');
+  const [bpm, setBpm] = useState(112);
   const [timeSig, setTimeSig] = useState('4/4');
   const [subdivision, setSubdivision] = useState(1); // 1, 2, 3, 4
   const [accentPattern, setAccentPattern] = useState<boolean[]>([true, false, false, false]);
@@ -266,148 +268,194 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      {/* PRECISION METRONOME */}
-      <section className="flex flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+      {/* PRECISION METRONOME & DRUM GROOVE MACHINE */}
+      <section className="flex flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
         <div>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                Metrônomo de Estúdio
+                {rhythmMode === 'drums' ? 'Bateria de Estúdio' : 'Metrônomo de Estúdio'}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                Subdivisões, acentuação personalizada e Tap Tempo
+                {rhythmMode === 'drums'
+                  ? 'Levadas realistas com viradas, humanização e exportação MIDI'
+                  : 'Subdivisões, acentuação personalizada e Tap Tempo'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleTapTempo}
-              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap shrink-0"
-            >
-              Tap Tempo
-            </button>
-          </div>
-
-          {/* Big BPM Display */}
-          <div className="mt-6 flex flex-col items-center">
-            <div className="flex items-center gap-5">
+            <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
               <button
                 type="button"
-                onClick={() => setBpm((v) => Math.max(30, v - 1))}
-                className="h-10 w-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-lg font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
+                onClick={() => {
+                  setIsMetRunning(false);
+                  setRhythmMode('drums');
+                }}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  rhythmMode === 'drums'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                -
+                Bateria
               </button>
-              <div className="text-center">
-                <div className="font-mono-tab text-5xl font-bold tracking-tight text-[var(--text-primary)]">
-                  {bpm}
-                </div>
-                <div className="text-xs font-medium text-[var(--text-secondary)]">BPM</div>
-              </div>
               <button
                 type="button"
-                onClick={() => setBpm((v) => Math.min(300, v + 1))}
-                className="h-10 w-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-lg font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
+                onClick={() => setRhythmMode('metronome')}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  rhythmMode === 'metronome'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                +
+                Metrônomo
               </button>
             </div>
-            <input
-              type="range"
-              min={30}
-              max={300}
-              value={bpm}
-              onChange={(e) => setBpm(Number(e.target.value))}
-              className="studio-slider mt-5 w-full max-w-sm"
+          </div>
+
+          {rhythmMode === 'drums' ? (
+            <DrumMachinePanel
+              bpm={bpm}
+              onChangeBpm={setBpm}
+              onTapTempo={handleTapTempo}
+              onLogPractice={onLogPractice}
+              active={rhythmMode === 'drums'}
             />
-          </div>
+          ) : (
+            <>
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleTapTempo}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap shrink-0"
+                >
+                  Tap Tempo
+                </button>
+              </div>
 
-          {/* Beat Accent Blocks */}
-          <div className="mt-6">
-            <div className="mb-2 text-center text-xs text-[var(--text-secondary)]">
-              Clique nos tempos para alternar acentuação
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {Array.from({ length: beatsCount }, (_, idx) => {
-                const isCurrent = isMetRunning && activeBeat === idx;
-                const accented = accentPattern[idx];
-                return (
+              {/* Big BPM Display */}
+              <div className="mt-4 flex flex-col items-center">
+                <div className="flex items-center gap-5">
                   <button
-                    key={idx}
                     type="button"
-                    onClick={() =>
-                      setAccentPattern((prev) => prev.map((v, i) => (i === idx ? !v : v)))
-                    }
-                    className={`flex h-12 w-12 flex-col items-center justify-center rounded-lg border font-mono-tab transition-transform duration-75 ${
-                      isCurrent
-                        ? 'scale-105 border-[var(--accent)] text-[var(--accent-text)] shadow-md'
-                        : accented
-                          ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                    }`}
-                    style={isCurrent ? { backgroundColor: 'var(--accent)' } : undefined}
+                    onClick={() => setBpm((v) => Math.max(30, v - 1))}
+                    className="h-10 w-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-lg font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
                   >
-                    <span className="text-sm font-bold">{idx + 1}</span>
-                    <span className="text-[9px]">{accented ? 'Forte' : 'Normal'}</span>
+                    -
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                  <div className="text-center">
+                    <div className="font-mono-tab text-5xl font-bold tracking-tight text-[var(--text-primary)]">
+                      {bpm}
+                    </div>
+                    <div className="text-xs font-medium text-[var(--text-secondary)]">BPM</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBpm((v) => Math.min(300, v + 1))}
+                    className="h-10 w-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-lg font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]"
+                  >
+                    +
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={30}
+                  max={300}
+                  value={bpm}
+                  onChange={(e) => setBpm(Number(e.target.value))}
+                  className="studio-slider mt-5 w-full max-w-sm"
+                />
+              </div>
 
-          {/* Controls Grid */}
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs text-[var(--text-secondary)]">Compasso</label>
-              <select
-                value={timeSig}
-                onChange={(e) => setTimeSig(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
-              >
-                {TIME_SIGNATURES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.id}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-[var(--text-secondary)]">Subdivisão</label>
-              <select
-                value={subdivision}
-                onChange={(e) => setSubdivision(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
-              >
-                <option value={1}>Semínima (1x)</option>
-                <option value={2}>Colcheia (2x)</option>
-                <option value={3}>Tercina (3x)</option>
-                <option value={4}>Semicolcheia (4x)</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-[var(--text-secondary)]">Timbre</label>
-              <select
-                value={metronomeSound}
-                onChange={(e) => onChangeMetronomeSound(e.target.value as typeof metronomeSound)}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
-              >
-                <option value="wood">Madeira (Studio)</option>
-                <option value="digital">Digital</option>
-                <option value="rimshot">Rimshot</option>
-                <option value="cowbell">Cowbell</option>
-              </select>
-            </div>
-          </div>
+              {/* Beat Accent Blocks */}
+              <div className="mt-6">
+                <div className="mb-2 text-center text-xs text-[var(--text-secondary)]">
+                  Clique nos tempos para alternar acentuação
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {Array.from({ length: beatsCount }, (_, idx) => {
+                    const isCurrent = isMetRunning && activeBeat === idx;
+                    const accented = accentPattern[idx];
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setAccentPattern((prev) => prev.map((v, i) => (i === idx ? !v : v)))
+                        }
+                        className={`flex h-12 w-12 flex-col items-center justify-center rounded-lg border font-mono-tab transition-transform duration-75 ${
+                          isCurrent
+                            ? 'scale-105 border-[var(--accent)] text-[var(--accent-text)] shadow-md'
+                            : accented
+                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                        }`}
+                        style={isCurrent ? { backgroundColor: 'var(--accent)' } : undefined}
+                      >
+                        <span className="text-sm font-bold">{idx + 1}</span>
+                        <span className="text-[9px]">{accented ? 'Forte' : 'Normal'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Controls Grid */}
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">Compasso</label>
+                  <select
+                    value={timeSig}
+                    onChange={(e) => setTimeSig(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+                  >
+                    {TIME_SIGNATURES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">Subdivisão</label>
+                  <select
+                    value={subdivision}
+                    onChange={(e) => setSubdivision(Number(e.target.value))}
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+                  >
+                    <option value={1}>Semínima (1x)</option>
+                    <option value={2}>Colcheia (2x)</option>
+                    <option value={3}>Tercina (3x)</option>
+                    <option value={4}>Semicolcheia (4x)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">Timbre</label>
+                  <select
+                    value={metronomeSound}
+                    onChange={(e) => onChangeMetronomeSound(e.target.value as typeof metronomeSound)}
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+                  >
+                    <option value="wood">Madeira (Studio)</option>
+                    <option value="digital">Digital</option>
+                    <option value="rimshot">Rimshot</option>
+                    <option value="cowbell">Cowbell</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsMetRunning((v) => !v)}
-          className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-        >
-          {isMetRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          {isMetRunning ? 'Parar Metrônomo' : 'Iniciar Metrônomo'}
-        </button>
+        {rhythmMode === 'metronome' && (
+          <button
+            type="button"
+            onClick={() => setIsMetRunning((v) => !v)}
+            className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+          >
+            {isMetRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            {isMetRunning ? 'Parar Metrônomo' : 'Iniciar Metrônomo'}
+          </button>
+        )}
       </section>
 
       {/* HIGH-PRECISION CHROMATIC TUNER */}
@@ -515,7 +563,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-6 gap-2">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {preset.strings.map((st, idx) => (
                 <button
                   key={st.label + idx}

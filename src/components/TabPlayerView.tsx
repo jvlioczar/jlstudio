@@ -44,6 +44,8 @@ import { SheetMusicView } from './SheetMusicView';
 import { PianoRollView } from './PianoRollView';
 import { AmpRigPanel } from './AmpRigPanel';
 import { FrettingHandGuide } from './FrettingHandGuide';
+import { DRUM_GROOVES } from '../data/drumGrooves';
+import { drumEngine } from '../lib/drumAudioEngine';
 
 const VIEW_PREFS_KEY = 'lrs_player_views_v1';
 
@@ -209,6 +211,9 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     [isSevenStringSong]
   );
   const [metronomeOn, setMetronomeOn] = useState(true);
+  const [rhythmMode, setRhythmMode] = useState<'click' | 'drums'>('click');
+  const [selectedDrumGrooveId, setSelectedDrumGrooveId] = useState<string>(DRUM_GROOVES[0].id);
+  const [drumFillOn, setDrumFillOn] = useState<boolean>(true);
   const [guitarAudioOn, setGuitarAudioOn] = useState(true);
   const [countInOn, setCountInOn] = useState(false);
   const [countInLeft, setCountInLeft] = useState<number | null>(null);
@@ -361,6 +366,9 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     bpm,
     speed,
     metronomeOn,
+    rhythmMode,
+    selectedDrumGrooveId,
+    drumFillOn,
     guitarAudioOn,
     loopEnabled,
     loopStart,
@@ -388,6 +396,9 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
       bpm,
       speed,
       metronomeOn,
+      rhythmMode,
+      selectedDrumGrooveId,
+      drumFillOn,
       guitarAudioOn,
       loopEnabled,
       loopStart,
@@ -414,6 +425,9 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     bpm,
     speed,
     metronomeOn,
+    rhythmMode,
+    selectedDrumGrooveId,
+    drumFillOn,
     guitarAudioOn,
     loopEnabled,
     loopStart,
@@ -475,15 +489,50 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
     const stepMs = (60000 / effectiveBpm) / Math.max(1, s.stepsPerBeat);
     const noteDurSec = Math.max(0.22, (stepMs / 1000) * (s.isCompacted ? 1.05 : 1.9));
 
-    // Visual & audible beat metronome (resets cleanly on each barline/shape)
+    // Visual & audible beat metronome OR synchronized drum groove (resets cleanly on each barline/shape)
     const spb = Math.max(1, s.stepsPerBeat);
     const colInMeasure = s.colInMeasureList[colIdx] ?? colIdx;
     const beatPos = colInMeasure % spb;
     if (beatPos === 0) {
       const beatInBar = Math.floor(colInMeasure / spb) % 4;
       setBeatFlash(beatInBar + 1);
-      if (s.metronomeOn) {
+      if (s.metronomeOn && s.rhythmMode === 'click') {
         guitarEngine.playMetronomeClick(beatInBar === 0, false, s.metronomeSound);
+      }
+    }
+
+    if (s.metronomeOn && s.rhythmMode === 'drums') {
+      const groove = DRUM_GROOVES.find((g) => g.id === s.selectedDrumGrooveId) ?? DRUM_GROOVES[0];
+      const isFillBar = s.drumFillOn && col.measureIndex % 4 === 3;
+      const mat = isFillBar ? groove.fill : groove.pattern;
+      const quarterSec = 60 / effectiveBpm;
+      const sixteenthSec = quarterSec / 4;
+      const startSixteenth = Math.floor(((colInMeasure % (spb * 4)) / spb) * 4 + 1e-6);
+      const colSixteenths = 4 / spb;
+      const { ctx } = guitarEngine.getOutputBus();
+
+      if (colSixteenths >= 1) {
+        const count = Math.round(colSixteenths);
+        for (let k = 0; k < count; k++) {
+          const st = (startSixteenth + k) % 16;
+          const swingOffset =
+            groove.swing > 0 && st % 2 === 1 ? sixteenthSec * groove.swing : 0;
+          drumEngine.playStep(mat, st, {
+            time: ctx.currentTime + k * sixteenthSec + swingOffset,
+            volume: 0.72,
+            humanize: 0.4,
+          });
+        }
+      } else {
+        // Fine grid (e.g. >4 steps/beat): trigger only when crossing a 16th boundary
+        const prevSixteenth = Math.floor((((colInMeasure - 1) % (spb * 4)) / spb) * 4 + 1e-6);
+        if (colInMeasure === 0 || startSixteenth !== prevSixteenth) {
+          drumEngine.playStep(mat, startSixteenth % 16, {
+            time: ctx.currentTime,
+            volume: 0.72,
+            humanize: 0.4,
+          });
+        }
       }
     }
 
@@ -1276,8 +1325,8 @@ E|0---------------|--------3-0-----|`);
             </button>
           </div>
 
-          {/* Visual 4-Beat Metronome Indicator */}
-          <div className="flex items-center gap-3">
+          {/* Visual 4-Beat Indicator + Click / Drum Groove Selector */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-1.5" aria-label="Metrônomo visual">
               {[1, 2, 3, 4].map((beat) => {
                 const active = (isPlaying || countInLeft !== null) && beatFlash === beat;
@@ -1296,17 +1345,75 @@ E|0---------------|--------3-0-----|`);
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={() => setMetronomeOn((v) => !v)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
-                metronomeOn
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border-hairline)] text-[var(--text-muted)]'
-              }`}
-            >
-              Click {metronomeOn ? 'Ligado' : 'Mudo'}
-            </button>
+            <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMetronomeOn(true);
+                  setRhythmMode('click');
+                }}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                  metronomeOn && rhythmMode === 'click'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Click
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMetronomeOn(true);
+                  setRhythmMode('drums');
+                }}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                  metronomeOn && rhythmMode === 'drums'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Bateria
+              </button>
+              <button
+                type="button"
+                onClick={() => setMetronomeOn(false)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                  !metronomeOn
+                    ? 'bg-[var(--bg-surface-2)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Mudo
+              </button>
+            </div>
+            {metronomeOn && rhythmMode === 'drums' && (
+              <>
+                <select
+                  value={selectedDrumGrooveId}
+                  onChange={(e) => setSelectedDrumGrooveId(e.target.value)}
+                  aria-label="Escolher levada de bateria"
+                  className="max-w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)]"
+                >
+                  {DRUM_GROOVES.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.genre})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setDrumFillOn((v) => !v)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                    drumFillOn
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'border-[var(--border-hairline)] text-[var(--text-muted)]'
+                  }`}
+                  title="Executa uma virada automática no final de cada 4 compassos"
+                >
+                  Viradas {drumFillOn ? 'ON' : 'OFF'}
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setGuitarAudioOn((v) => !v)}

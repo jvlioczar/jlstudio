@@ -145,9 +145,11 @@ export const AppTourOverlay: React.FC<AppTourOverlayProps> = ({
       : {
           position: 'fixed',
           left: '50%',
-          bottom: 20,
+          bottom: 'max(16px, env(safe-area-inset-bottom))',
           transform: 'translateX(-50%)',
           width: 'min(92vw, 380px)',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
         };
 
   return (
@@ -176,7 +178,7 @@ export const AppTourOverlay: React.FC<AppTourOverlayProps> = ({
       {/* Solid Pastel Neon Guided Tour Card (zero opacity) */}
       <div
         style={popoverStyle}
-        className="pointer-events-auto z-10 rounded-2xl p-5 tour-pastel-neon"
+        className="pointer-events-auto z-10 rounded-2xl p-4 sm:p-5 tour-pastel-neon"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono-tab text-[11px] font-bold text-[var(--accent-fg)]">

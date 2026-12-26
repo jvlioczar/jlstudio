@@ -1903,6 +1903,11 @@ class GuitarAudioEngine {
     osc.stop(t + 0.06);
   }
 
+  public getOutputBus(): { ctx: AudioContext; outNode: AudioNode } {
+    const ctx = this.ensureContext();
+    return { ctx, outNode: this.globalGain ?? ctx.destination };
+  }
+
   public playReferenceTone(freq: number, durationSec = 2.0): void {
     this.ensureContext();
     const midi = 69 + 12 * Math.log2(freq / 440);

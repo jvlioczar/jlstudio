@@ -146,24 +146,24 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
     <div className="flex flex-col gap-5">
       {/* Global Tone Header */}
       <section className="studio-panel overflow-hidden">
-        <div className="flex flex-col gap-5 p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl">
-            <div className="text-xs font-medium text-[var(--accent-fg)]">
+        <div className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 max-w-2xl">
+            <div className="text-[11px] font-medium text-[var(--accent-fg)] sm:text-xs">
               Estação Global de Timbre · Ativo em todo o estúdio
             </div>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            <h1 className="mt-1 font-display text-xl font-bold leading-tight tracking-tight text-[var(--text-primary)] [text-wrap:balance] sm:text-3xl">
               Monte e teste seu timbre antes de tocar
             </h1>
-            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
               Qualquer guitarra, amplificador, distorção ou efeito configurado aqui é aplicado automaticamente no Player, Exercícios, Acordes, Escalas, Treinador de Ouvido e Afinador.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => onNavigate('player')}
-              className="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap sm:h-10 sm:shrink-0"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
             >
               Ir para Player <ArrowRight className="h-3.5 w-3.5" />
@@ -171,7 +171,7 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('exercises')}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap shrink-0"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap sm:h-10 sm:shrink-0"
             >
               Ir para Exercícios
             </button>
@@ -179,8 +179,8 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
         </div>
 
         {/* Visual Signal Chain Strip (Figma/Neural DSP Style) */}
-        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
             {[
               { label: 'Guitarra', val: activeGuitar.name, on: true },
               { label: 'Captador', val: ampRig.pickup === 'humbucker' ? 'Humbucker' : ampRig.pickup === 'single-coil' ? 'Single Coil' : 'Acústico', on: true },
@@ -193,14 +193,14 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
             ].map((node, i, arr) => (
               <React.Fragment key={node.label}>
                 <div
-                  className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 ${
+                  className={`flex max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 sm:gap-2 sm:px-2.5 sm:py-1.5 ${
                     node.on
                       ? 'border-[var(--accent)]/40 bg-[var(--bg-surface)] text-[var(--text-primary)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]/40 text-[var(--text-muted)]'
                   }`}
                 >
-                  <span className="text-[10px] text-[var(--text-muted)]">{node.label}</span>
-                  <span className="font-mono-tab text-[11px] font-semibold">{node.val}</span>
+                  <span className="shrink-0 text-[10px] text-[var(--text-muted)]">{node.label}</span>
+                  <span className="truncate font-mono-tab text-[11px] font-semibold">{node.val}</span>
                 </div>
                 {i < arr.length - 1 && (
                   <span className="text-[var(--text-muted)]" aria-hidden="true">→</span>
@@ -212,22 +212,22 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
       </section>
 
       {/* Instant Sound Test Console */}
-      <section className="studio-panel p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
+      <section className="studio-panel p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
+          <div className="min-w-0">
             <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
               Bancada de Teste Rápido de Timbre
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               Clique para ouvir o timbre atual em diferentes técnicas · Último teste: <strong className="text-[var(--text-primary)]">{lastTest}</strong>
             </p>
           </div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-fg)]">
+          <div className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--accent-fg)]">
             <Zap className="h-3.5 w-3.5" />
             Aplicado globalmente
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
+        <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 md:grid-cols-5">
           {[
             { id: 'power', title: 'Power Chords', desc: 'E5 · G5 · A5 · D5', bg: 'var(--pastel-rose)' },
             { id: 'clean', title: 'Arpejo Limpo', desc: 'Am9 dedilhado', bg: 'var(--pastel-sky)' },
@@ -240,13 +240,13 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
               type="button"
               onClick={() => audition(btn.id as Parameters<typeof audition>[0])}
               style={{ backgroundImage: btn.bg }}
-              className="group flex items-center justify-between rounded-[22px] border border-white/65 dark:border-white/10 px-4 py-4 text-left shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+              className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/65 dark:border-white/10 px-4 py-3.5 text-left shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:rounded-[22px] sm:py-4"
             >
-              <div>
-                <div className="font-display text-sm font-bold text-[var(--text-primary)]">
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-sm font-bold leading-snug text-[var(--text-primary)]">
                   {btn.title}
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                <div className="mt-0.5 text-[11px] font-medium leading-snug text-[var(--text-secondary)]">
                   {btn.desc}
                 </div>
               </div>
@@ -259,7 +259,7 @@ export const RigStudioView: React.FC<RigStudioViewProps> = ({
       </section>
 
       {/* Guitar Quick Picker (changes pickup/EQ signature) */}
-      <section className="studio-panel p-5">
+      <section className="studio-panel p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
             Escolha sua Guitarra Base
