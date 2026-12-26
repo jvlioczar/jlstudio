@@ -43,6 +43,7 @@ export type AmpModelId =
 
 export type PickupType = 'humbucker' | 'single-coil' | 'acoustic';
 export type CabType = '4x12-closed' | '1x12-open' | 'direct-acoustic';
+export type StringMaterial = 'nickel' | 'bronze' | 'nylon';
 
 export interface AmpRigSettings {
   ampModel: AmpModelId;
@@ -63,6 +64,15 @@ export interface AmpRigSettings {
   delayMix: number;  // 0..100
   reverbMix: number; // 0..100
   masterVolume: number; // 0..100
+  // Physical string modeling & realistic DI (browser-native AudioWorklet)
+  stringMaterial?: StringMaterial;
+  stringAge?: number;        // 0..100 (0 = fresh, 100 = warm/aged)
+  pickPosition?: number;     // 0..100 (0 = bridge bite, 100 = neck warmth)
+  humanizeAmount?: number;   // 0..100 (micro-timing, alternating pick, fret noise)
+  // Active NAM input calibration & Noise Gate
+  inputTrimDb?: number;      // -12..+12 dB
+  noiseGateOn?: boolean;
+  noiseGateThreshold?: number; // 0..100
 }
 
 export interface GuitarTrack {

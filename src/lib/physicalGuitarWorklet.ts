@@ -85,9 +85,14 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
       lp: 0,
     }));
 
-    // Subtle woody acoustic body resonator (~195 Hz)
+    // 3-mode coupled acoustic body resonator (Helmholtz air + top plate + upper bout)
     this.bodyX1 = 0; this.bodyX2 = 0; this.bodyY1 = 0; this.bodyY2 = 0;
-    this.bodyCoeff = this.calcBiquadPeak(195, 2.2, 1.0);
+    this.bodyCoeff = this.calcBiquadPeak(208, 2.5, 1.4);
+    this.airX1 = 0; this.airX2 = 0; this.airY1 = 0; this.airY2 = 0;
+    this.airCoeff = this.calcBiquadPeak(104, 3.6, 1.8);
+    this.boutX1 = 0; this.boutX2 = 0; this.boutY1 = 0; this.boutY2 = 0;
+    this.boutCoeff = this.calcBiquadPeak(420, 1.8, 0.9);
+    this.bodyMix = 0;
     this.bodyAirLp = 0;
     this.outHpX = 0;
     this.outHpY = 0;
@@ -178,6 +183,12 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
     const isSlide = tech === 'slide';
     const pickup = msg.pickup || 'humbucker';
     const isAcoustic = pickup === 'acoustic' || msg.ampModel === 'acoustic-natural';
+    const stringMaterial = msg.stringMaterial || (isAcoustic ? 'bronze' : 'nickel');
+    const isNylon = stringMaterial === 'nylon';
+    const isBronze = stringMaterial === 'bronze';
+    const stringAge = Math.max(0, Math.min(100, Number(msg.stringAge ?? 20))) / 100;
+    const pickPosNorm = Math.max(0, Math.min(100, Number(msg.pickPosition ?? (isAcoustic ? 48 : 32)))) / 100;
+    const pickDir = Number(msg.pickDir) < 0 ? -1 : 1; // 1 = downstroke, -1 = upstroke
     const isWound = midi < 55;
 
     const rawPeriod = Math.max(8, Math.min(this.maxDelay - 6, sampleRate / baseFreq));
@@ -201,55 +212,64 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
       : isSlide
         ? Math.min(0.17, v.durSec * 0.34)
         : 0.05;
-    v.amp = velocity * volScale * (legato ? 0.68 : 0.94);
+    // Downstrokes slightly fuller than upstrokes
+    const dirVel = pickDir > 0 ? 1.0 : 0.9;
+    v.amp = velocity * volScale * dirVel * (legato ? 0.68 : 0.94);
     v.lpState = 0;
     v.apX1 = 0;
     v.apY1 = 0;
-    v.isAcoustic = isAcoustic;
+    v.isAcoustic = isAcoustic || isNylon || isBronze;
     v.isWound = isWound;
     v.dcX = 0;
     v.dcY = 0;
 
+    // Engage 3-mode acoustic body smoothly whenever playing nylon, bronze, or acoustic amp
+    this.bodyMix = isNylon ? 1.0 : isBronze ? 0.85 : isAcoustic ? 0.72 : 0.14;
+
     // Slight organic micro-variation per note so repeated notes never sound robotic
     const humanJitter = (Math.random() - 0.5);
 
-    // String stiffness dispersion (wound bass strings exhibit subtle metallic inharmonicity)
-    v.apCoeff = isAcoustic
-      ? (isWound ? -0.145 : -0.055)
-      : (isWound ? -0.105 : -0.038);
-
-    // Pitch-aware loop damping & brightness (natural steel harmonics & sustain across all 6 strings)
-    if (palm) {
-      v.damp = 0.922 + Math.min(0.032, baseFreq / 22000);
-      v.lpMix = isWound ? 0.64 : 0.56;
-    } else if (isAcoustic) {
-      v.damp = baseFreq > 560 ? 0.9942 : baseFreq > 260 ? 0.9956 : 0.9964;
-      v.lpMix = isWound ? 0.16 : 0.11;
+    // String stiffness dispersion by material (nylon = lowest stiffness/warm, bronze = shimmering, nickel = tight)
+    if (isNylon) {
+      v.apCoeff = isWound ? -0.055 : -0.018;
+    } else if (isBronze) {
+      v.apCoeff = isWound ? -0.155 : -0.062;
     } else {
-      v.damp = baseFreq > 580 ? 0.9956 : baseFreq > 260 ? 0.9966 : 0.9968;
-      v.lpMix = pickup === 'humbucker'
+      v.apCoeff = isWound ? -0.105 : -0.038;
+    }
+
+    // Pitch-aware loop damping & brightness scaled by string material and string age (0=fresh, 1=aged)
+    const ageLpAdd = stringAge * (isNylon ? 0.14 : 0.2);
+    const ageDampSub = stringAge * 0.0022;
+    if (palm) {
+      v.damp = 0.922 + Math.min(0.032, baseFreq / 22000) - ageDampSub * 0.5;
+      v.lpMix = Math.min(0.82, (isWound ? 0.64 : 0.56) + ageLpAdd * 0.4);
+    } else if (isNylon) {
+      v.damp = (baseFreq > 520 ? 0.9922 : baseFreq > 260 ? 0.9942 : 0.9952) - ageDampSub;
+      v.lpMix = Math.min(0.66, (isWound ? 0.34 : 0.28) + ageLpAdd);
+    } else if (isBronze || isAcoustic) {
+      v.damp = (baseFreq > 560 ? 0.9944 : baseFreq > 260 ? 0.9958 : 0.9966) - ageDampSub;
+      v.lpMix = Math.min(0.54, (isWound ? 0.14 : 0.095) + ageLpAdd);
+    } else {
+      v.damp = (baseFreq > 580 ? 0.9956 : baseFreq > 260 ? 0.9966 : 0.9968) - ageDampSub;
+      const baseLp = pickup === 'humbucker'
         ? (isWound ? 0.18 : 0.13)
         : (isWound ? 0.12 : 0.09);
+      v.lpMix = Math.min(0.52, baseLp + ageLpAdd);
     }
 
     // Exact low-frequency group delay of 0.5*(y0+y1) + one-pole LP + first-order allpass
-    // Guarantees dead-accurate intonation (< 2 cents) from low E2 to high E5+!
     const lpDelay = v.lpMix / Math.max(0.05, 1 - v.lpMix);
     const apDelay = (1 - v.apCoeff) / Math.max(0.1, 1 + v.apCoeff);
     v.phaseOffsetSamples = 0.5 + lpDelay + apDelay;
 
-    // True magnetic pickup position along vibrating string length (scaled by fret!)
-    // Higher frets shorten string length -> pickup relative position moves closer to center!
+    // True magnetic pickup / pluck position along vibrating string length (bridge 0.09 -> neck 0.42)
     const fretApprox = Math.max(0, Math.min(20, midi - (isWound ? 40 : 59)));
     const fretShift = 1 + fretApprox * 0.014;
-    const basePickPos = isAcoustic
-      ? 0.29
-      : pickup === 'humbucker'
-        ? 0.205
-        : 0.145;
-    const pickPos = Math.max(0.09, Math.min(0.42, basePickPos * fretShift));
+    const basePickPos = 0.095 + pickPosNorm * 0.30;
+    const pickPos = Math.max(0.085, Math.min(0.44, basePickPos * fretShift));
     v.pickupDelay = Math.max(2, Math.min(pInt - 1, Math.round(rawPeriod * pickPos)));
-    v.humbucker = pickup === 'humbucker' && !isAcoustic;
+    v.humbucker = pickup === 'humbucker' && !v.isAcoustic;
     v.pickupGap = Math.max(1, Math.round(rawPeriod * 0.036));
 
     // Configure per-voice 2-pole magnetic coil RLC resonant lowpass
@@ -277,24 +297,26 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
     v.vibRate = 4.95 + humanJitter * 0.55;
     v.vibPhase = Math.random() * 0.4;
 
-    // Shaped initial string displacement (bevelled triangle + slight pluck position comb + filtered noise)
+    // Shaped initial string displacement scaled by pick position & material
     const pluckRatio = palm
       ? 0.165
-      : isAcoustic
-        ? 0.285
-        : pickup === 'humbucker'
-          ? 0.215
-          : 0.148;
+      : Math.max(0.085, Math.min(0.46, 0.1 + pickPosNorm * 0.34));
     const noiseAmt = legato
       ? 0.05
       : palm
         ? 0.18
-        : isAcoustic
-          ? 0.34
-          : 0.22 + velocity * 0.18;
+        : isNylon
+          ? 0.16 * (1 - stringAge * 0.35)
+          : (isAcoustic || isBronze)
+            ? 0.32 * (1 - stringAge * 0.3)
+            : (0.22 + velocity * 0.18) * (pickDir < 0 ? 1.12 : 1.0);
     let prev = 0;
     let prev2 = 0;
-    const smoothMix = legato ? 0.68 : isAcoustic ? 0.3 : (pickup === 'humbucker' ? 0.42 : 0.32);
+    const smoothMix = Math.min(
+      0.8,
+      (legato ? 0.68 : isNylon ? 0.56 : isAcoustic ? 0.28 : (pickup === 'humbucker' ? 0.42 : 0.32)) +
+        stringAge * 0.14
+    );
     for (let i = 0; i < pInt; i++) {
       const ph = i / pInt;
       // Rounded-tip triangle approximates a real guitar pick contact width
@@ -322,15 +344,20 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
     // immediately reads the vibrating string instead of uninitialized zeros!
     v.w = pInt;
 
-    // Velocity-mapped plectrum click/scrape resonator (subtle plastic-on-steel attack!)
-    v.pickEnv = legato ? 0 : (isAcoustic ? 0.14 : 0.2) * velocity * volScale;
-    v.pickDecay = Math.exp(-1 / (sampleRate * (palm ? 0.0022 : 0.0032)));
-    v.pickFreq = isAcoustic
-      ? 0.19
-      : (pickup === 'humbucker' ? 0.26 : 0.36) + velocity * 0.08 + humanJitter * 0.04;
+    // Velocity-mapped plectrum/finger click resonator (warm flesh for nylon, bright click for steel/bronze)
+    v.pickEnv = legato ? 0 : (isNylon ? 0.08 : isBronze ? 0.22 : isAcoustic ? 0.15 : 0.2) * velocity * volScale;
+    v.pickDecay = Math.exp(-1 / (sampleRate * (palm ? 0.0022 : isNylon ? 0.0046 : 0.0032)));
+    const bridgeBite = (1 - pickPosNorm) * 0.11;
+    v.pickFreq = (isNylon
+      ? 0.11
+      : isBronze
+        ? 0.24
+        : isAcoustic
+          ? 0.19
+          : (pickup === 'humbucker' ? 0.26 : 0.36)) + bridgeBite + velocity * 0.08 + humanJitter * 0.04;
     v.pickBpState = 0;
     v.pickBpVel = 0;
-    v.pickAmp = legato ? 0 : (isWound ? 1.15 : 0.85);
+    v.pickAmp = legato ? 0 : (isWound ? 1.15 : 0.85) * (pickDir < 0 ? 1.08 : 0.96);
 
     // Subtle wooden/right-hand thump (stronger on palm mutes & legato hammer-ons)
     v.thumpEnv = palm
@@ -543,19 +570,45 @@ class PhysicalGuitarProcessor extends AudioWorkletProcessor {
         symp += val;
       }
 
-      // 11. Subtle wooden guitar body resonance (~195 Hz)
-      const combined = sum + symp * 0.2;
+      // 11. 3-mode coupled wooden guitar body resonance (air cavity + top plate + upper bout)
+      const combined = sum + symp * 0.22;
+      const ac = this.airCoeff;
+      const airOut =
+        ac.b0 * combined +
+        ac.b1 * this.airX1 +
+        ac.b2 * this.airX2 -
+        ac.a1 * this.airY1 -
+        ac.a2 * this.airY2;
+      this.airX2 = this.airX1;
+      this.airX1 = combined;
+      this.airY2 = this.airY1;
+      this.airY1 = airOut;
+
       const bc = this.bodyCoeff;
-      const bodyOut =
-        bc.b0 * combined +
+      const topOut =
+        bc.b0 * airOut +
         bc.b1 * this.bodyX1 +
         bc.b2 * this.bodyX2 -
         bc.a1 * this.bodyY1 -
         bc.a2 * this.bodyY2;
       this.bodyX2 = this.bodyX1;
-      this.bodyX1 = combined;
+      this.bodyX1 = airOut;
       this.bodyY2 = this.bodyY1;
-      this.bodyY1 = bodyOut;
+      this.bodyY1 = topOut;
+
+      const uc = this.boutCoeff;
+      const boutOut =
+        uc.b0 * topOut +
+        uc.b1 * this.boutX1 +
+        uc.b2 * this.boutX2 -
+        uc.a1 * this.boutY1 -
+        uc.a2 * this.boutY2;
+      this.boutX2 = this.boutX1;
+      this.boutX1 = topOut;
+      this.boutY2 = this.boutY1;
+      this.boutY1 = boutOut;
+
+      const bodyOut = combined * (1 - this.bodyMix) + boutOut * this.bodyMix;
 
       // Gentle air roll-off & DC protection
       const hp = bodyOut - this.outHpX + 0.996 * this.outHpY;
@@ -588,6 +641,10 @@ export interface PhysicalNoteParams {
   technique: string;
   pickup: string;
   ampModel: string;
+  stringMaterial?: 'nickel' | 'bronze' | 'nylon';
+  stringAge?: number;
+  pickPosition?: number;
+  pickDir?: 1 | -1;
   startTimeSec?: number;
 }
 

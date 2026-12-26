@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cpu, Download, Play, Square, Upload, Volume2, Zap } from 'lucide-react';
-import { AmpRigSettings, CabType, PickupType } from '../types/studio';
+import { Cpu, Download, Mic, MicOff, Play, Square, Upload, Volume2, Zap } from 'lucide-react';
+import { AmpRigSettings, CabType, PickupType, StringMaterial } from '../types/studio';
 import { AMP_PRESETS, guitarEngine, mapAmpToSoundfont } from '../lib/guitarAudioEngine';
 import {
   SOUNDFONT_BANKS,
@@ -74,8 +74,27 @@ export const AmpRigPanel: React.FC<AmpRigPanelProps> = ({
   const [playingDiId, setPlayingDiId] = useState<string | null>(null);
   const [loadingDi, setLoadingDi] = useState(false);
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [liveInputOn, setLiveInputOn] = useState<boolean>(() => guitarEngine.isLiveInputActive());
+  const [liveInputMsg, setLiveInputMsg] = useState<string | null>(null);
   const namInputRef = useRef<HTMLInputElement | null>(null);
   const irInputRef = useRef<HTMLInputElement | null>(null);
+
+  const toggleLiveInput = async () => {
+    setLiveInputMsg(null);
+    if (liveInputOn) {
+      guitarEngine.stopLiveInput();
+      setLiveInputOn(false);
+      return;
+    }
+    const res = await guitarEngine.startLiveInput();
+    if (res.ok) {
+      setLiveInputOn(true);
+      setLiveInputMsg('Entrada ao vivo ativa (cabo P10 / interface).');
+    } else {
+      setLiveInputOn(false);
+      setLiveInputMsg(res.error ?? 'Não foi possível ativar a entrada.');
+    }
+  };
 
   useEffect(() => {
     const unsubStatus = soundfontManager.subscribe(setSfStatus);
@@ -428,7 +447,7 @@ export const AmpRigPanel: React.FC<AmpRigPanelProps> = ({
             <div className="text-xs font-semibold text-[var(--text-primary)]">Pré-Amp & Equalizador</div>
             <p className="mt-0.5 text-[10.5px] leading-snug text-[var(--text-muted)]">
               {namState.modelStatus === 'ready'
-                ? 'Ganho e Master ativos sempre. Graves, Médios, Agudos e Presença atuam apenas com o amp .nam desligado.'
+                ? 'Todos os controles ativos — EQ aplicado após o .nam para moldar o timbre final.'
                 : 'Todos os controles atuando no amp valvulado integrado.'}
             </p>
           </div>
@@ -562,6 +581,94 @@ export const AmpRigPanel: React.FC<AmpRigPanelProps> = ({
           <p className="text-[10.5px] leading-snug text-[var(--text-muted)]">
             Sempre ativos após o amp e a caixa, tanto com capturas NAM quanto no amp integrado.
           </p>
+        </div>
+      </div>
+
+      {/* Physical String Modeling, Realistic DI, Input Trim, Noise Gate & Live P10 Input */}
+      <div className="mt-5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-[var(--text-primary)]">
+              Cordas, Realismo Físico (DI) &amp; Noise Gate
+            </div>
+            <p className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">
+              Simulação em tempo real no navegador (cavalete ↔ braço, corpo acústico e palhetada alternada) alimentando o NAM + IR.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => update({ noiseGateOn: !rig.noiseGateOn })}
+              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                rig.noiseGateOn
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'border-[var(--border-hairline)] text-[var(--text-muted)]'
+              }`}
+            >
+              Gate {rig.noiseGateOn ? 'Ligado' : 'Off'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggleLiveInput()}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                liveInputOn
+                  ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400'
+                  : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
+              }`}
+            >
+              {liveInputOn ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+              {liveInputOn ? 'Parar P10' : 'Entrada P10 ao Vivo'}
+            </button>
+          </div>
+        </div>
+        {liveInputMsg && (
+          <p className="mt-2 text-[11px] text-[var(--accent-fg)]">{liveInputMsg}</p>
+        )}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">Material da Corda</label>
+            <select
+              value={rig.stringMaterial ?? (rig.ampModel === 'acoustic-natural' ? 'bronze' : 'nickel')}
+              onChange={(e) => update({ stringMaterial: e.target.value as StringMaterial })}
+              className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            >
+              <option value="nickel">Níquel (Guitarra Elétrica)</option>
+              <option value="bronze">Bronze (Violão Aço)</option>
+              <option value="nylon">Nylon (Violão Clássico)</option>
+            </select>
+          </div>
+          <SliderKnob
+            label="Idade da Corda"
+            value={rig.stringAge ?? 20}
+            unit="%"
+            onChange={(v) => update({ stringAge: v })}
+          />
+          <SliderKnob
+            label="Palheta (Ponte ↔ Braço)"
+            value={rig.pickPosition ?? 35}
+            unit="%"
+            onChange={(v) => update({ pickPosition: v })}
+          />
+          <SliderKnob
+            label="Humanização DI"
+            value={rig.humanizeAmount ?? 35}
+            unit="%"
+            onChange={(v) => update({ humanizeAmount: v })}
+          />
+          <SliderKnob
+            label="Trim Entrada NAM"
+            value={rig.inputTrimDb ?? 0}
+            min={-12}
+            max={12}
+            unit=" dB"
+            onChange={(v) => update({ inputTrimDb: v })}
+          />
+          <SliderKnob
+            label="Limite Noise Gate"
+            value={rig.noiseGateThreshold ?? 25}
+            unit="%"
+            onChange={(v) => update({ noiseGateThreshold: v })}
+          />
         </div>
       </div>
 

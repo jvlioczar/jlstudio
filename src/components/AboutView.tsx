@@ -301,7 +301,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
             <span>
-              <strong className="text-[var(--text-primary)]">Privacidade & Modo Offline:</strong> Seus progressos, músicas, gravações MP3/WAV, bancos de samples e modelos NAM/IR ficam salvos localmente no seu dispositivo (com exportação/importação de backup em JSON na aba Progresso).
+              <strong className="text-[var(--text-primary)]">Privacidade &amp; Dados Locais:</strong> Seus progressos, músicas, gravações MP3/WAV, bancos de samples e modelos NAM/IR ficam salvos localmente no seu navegador (com exportação/importação de backup em JSON na aba Progresso).
             </span>
           </li>
         </ul>

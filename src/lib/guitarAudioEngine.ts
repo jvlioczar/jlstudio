@@ -265,7 +265,20 @@ class GuitarAudioEngine {
   private namPreDrive: GainNode | null = null;
   private namInBus: GainNode | null = null;
   private namOutBus: GainNode | null = null;
+  private namEqBass: BiquadFilterNode | null = null;
+  private namEqMid: BiquadFilterNode | null = null;
+  private namEqTreble: BiquadFilterNode | null = null;
+  private namEqPresence: BiquadFilterNode | null = null;
   private namCabSum: GainNode | null = null;
+  private gateGain: GainNode | null = null;
+  private gateAnalyser: AnalyserNode | null = null;
+  private gateTimerId: number | null = null;
+  private gateOpen = true;
+  private gateBuf = new Float32Array(256);
+  private liveInputStream: MediaStream | null = null;
+  private liveInputSource: MediaStreamAudioSourceNode | null = null;
+  private liveInputGain: GainNode | null = null;
+  private pickDirToggle: 1 | -1 = 1;
   private namConnected = false;
   private autoRealisticNam = true;
   private userNamLock = false;
@@ -1230,8 +1243,27 @@ class GuitarAudioEngine {
     this.eqPresence.connect(this.namDryGain);
     this.namDryGain.connect(this.cabHp);
 
-    // Clean NAM path (NamNode -> realIrNode unity-normalized cab -> EQ post? No, straight to cabOutSum!)
-    this.namOutBus.connect(this.namWetGain);
+    // Clean NAM path with active post-NAM Tone Stack EQ (Bass/Mid/Treble/Presence stay active with .nam!)
+    this.namEqBass = ctx.createBiquadFilter();
+    this.namEqBass.type = 'lowshelf';
+    this.namEqBass.frequency.value = 180;
+    this.namEqMid = ctx.createBiquadFilter();
+    this.namEqMid.type = 'peaking';
+    this.namEqMid.frequency.value = 780;
+    this.namEqMid.Q.value = 0.85;
+    this.namEqTreble = ctx.createBiquadFilter();
+    this.namEqTreble.type = 'highshelf';
+    this.namEqTreble.frequency.value = 2600;
+    this.namEqPresence = ctx.createBiquadFilter();
+    this.namEqPresence.type = 'peaking';
+    this.namEqPresence.frequency.value = 4600;
+    this.namEqPresence.Q.value = 0.9;
+
+    this.namOutBus.connect(this.namEqBass);
+    this.namEqBass.connect(this.namEqMid);
+    this.namEqMid.connect(this.namEqTreble);
+    this.namEqTreble.connect(this.namEqPresence);
+    this.namEqPresence.connect(this.namWetGain);
     this.namWetGain.connect(this.namCabSum);
 
     this.cabHp.connect(this.cabRes);
@@ -1244,9 +1276,16 @@ class GuitarAudioEngine {
     this.cabConvolver.connect(this.cabIrWet);
     this.cabIrWet.connect(this.namCabSum);
 
-    // Both classic & NAM signals pass cleanly through realIrNode (pass-through when null, mix=1 when real IR loaded!)
+    // Both classic & NAM signals pass cleanly through realIrNode + optional Noise Gate
+    this.gateAnalyser = ctx.createAnalyser();
+    this.gateAnalyser.fftSize = 256;
+    this.gateGain = ctx.createGain();
+    this.gateGain.gain.value = 1.0;
+
     this.namCabSum.connect(this.realIrNode.input);
-    this.realIrNode.output.connect(cabOutSum);
+    this.realIrNode.output.connect(this.gateAnalyser);
+    this.gateAnalyser.connect(this.gateGain);
+    this.gateGain.connect(cabOutSum);
 
     // Parallel FX sends from mic'd cabinet output
     cabOutSum.connect(this.compressor);
@@ -1364,11 +1403,24 @@ class GuitarAudioEngine {
     this.ampShaper.curve = makeTubeCurve(curveDrive, next.ampModel);
     setParam(this.ampPostGain.gain, postLevel, 0.025);
 
-    // Musical EQ range (-6 dB to +6 dB instead of harsh ±11 dB)
-    setParam(this.eqBass!.gain, (next.bass - 50) * 0.12, 0.025);
-    setParam(this.eqMid!.gain, (next.mid - 50) * 0.14, 0.025);
-    setParam(this.eqTreble!.gain, (next.treble - 50) * 0.12, 0.025);
-    setParam(this.eqPresence!.gain, (next.presence - 50) * 0.1, 0.025);
+    // Musical EQ range (-6 dB to +6 dB) active on BOTH Tube Amp and NAM captures!
+    const bassDb = (next.bass - 50) * 0.12;
+    const midDb = (next.mid - 50) * 0.14;
+    const trebleDb = (next.treble - 50) * 0.12;
+    const presenceDb = (next.presence - 50) * 0.1;
+    setParam(this.eqBass!.gain, bassDb, 0.025);
+    setParam(this.eqMid!.gain, midDb, 0.025);
+    setParam(this.eqTreble!.gain, trebleDb, 0.025);
+    setParam(this.eqPresence!.gain, presenceDb, 0.025);
+    if (this.namEqBass && this.namEqMid && this.namEqTreble && this.namEqPresence) {
+      setParam(this.namEqBass.gain, bassDb, 0.025);
+      setParam(this.namEqMid.gain, midDb, 0.025);
+      setParam(this.namEqTreble.gain, trebleDb, 0.025);
+      setParam(this.namEqPresence.gain, presenceDb, 0.025);
+    }
+
+    // Update browser-native Noise Gate monitor loop
+    this.syncNoiseGate(Boolean(next.noiseGateOn), next.noiseGateThreshold ?? 25);
 
     // Cabinet simulation (real TONE3000 .wav IR when loaded, otherwise synthetic mic'd IR)
     const usingRealIr = this.customCabIrBuffer !== null;
@@ -1446,8 +1498,9 @@ class GuitarAudioEngine {
       }
     }
 
-    // Calibrated DI input scaling matching TONE3000 real guitar DI recordings (~0.045 RMS):
-    // clean/semi-acoustic stays glassy & open; rock/metal blooms warmly without digital fizz.
+    // Calibrated DI input scaling + user Input Trim (-12..+12 dB) matching TONE3000 real guitar DI level
+    const trimDb = Math.max(-12, Math.min(12, next.inputTrimDb ?? 0));
+    const trimLinear = Math.pow(10, trimDb / 20);
     if (this.namPreDrive) {
       let preBoost = 1.0;
       if (isClean) {
@@ -1457,7 +1510,7 @@ class GuitarAudioEngine {
       } else {
         preBoost = 0.95 + (next.gain / 100) * 0.4 + (next.drivePedal ? (next.driveAmount / 100) * 0.32 : 0);
       }
-      setParam(this.namPreDrive.gain, preBoost, 0.025);
+      setParam(this.namPreDrive.gain, preBoost * trimLinear, 0.025);
     }
 
     // Gentle, ultra-clean tube warmth for real SoundFont samples (zero fizz or mud)
@@ -1574,9 +1627,19 @@ class GuitarAudioEngine {
     const ctx = this.ensureContext();
     if (!this.inputBus) return;
 
-    const now = ctx.currentTime + (options?.startTimeOffset ?? 0);
+    // Alternating pick direction & GuitarFlow-inspired browser DI humanization
+    const pickDir = this.pickDirToggle;
+    this.pickDirToggle = pickDir > 0 ? -1 : 1;
+    const humNorm = Math.max(0, Math.min(100, this.settings.humanizeAmount ?? 35)) / 100;
+    const timingJitter = humNorm > 0 && (options?.startTimeOffset ?? 0) >= 0
+      ? Math.random() * 0.0085 * humNorm
+      : 0;
+    const velJitter = 1 + (Math.random() - 0.5) * 0.14 * humNorm;
+    const dirVel = pickDir > 0 ? 1.0 : 0.94;
+
+    const now = ctx.currentTime + (options?.startTimeOffset ?? 0) + timingJitter;
     const dur = options?.durationSec ?? 1.45;
-    const velocity = Math.max(0.1, Math.min(1, options?.velocity ?? 0.85));
+    const velocity = Math.max(0.1, Math.min(1, (options?.velocity ?? 0.85) * velJitter * dirVel));
     const tech = options?.technique ?? 'normal';
     const palm = tech === 'palm' || tech === 'mute';
     const volScale = Math.max(0, Math.min(1.5, options?.volumeScale ?? 1));
@@ -1750,6 +1813,9 @@ class GuitarAudioEngine {
     // Real-time Physical Modeling AudioWorklet (GitHub Pages compatible, zero external files)
     // Uses sample-accurate AudioWorklet `currentTime` scheduling (zero timer jitter!)
     if (physicalGuitarWorklet.isReady()) {
+      const effectiveMaterial =
+        this.settings.stringMaterial ??
+        (this.settings.ampModel === 'acoustic-natural' ? 'bronze' : 'nickel');
       physicalGuitarWorklet.triggerNote({
         midi,
         targetMidi: options?.targetMidi,
@@ -1759,6 +1825,10 @@ class GuitarAudioEngine {
         technique: tech,
         pickup: this.settings.pickup,
         ampModel: this.settings.ampModel,
+        stringMaterial: effectiveMaterial,
+        stringAge: this.settings.stringAge ?? 20,
+        pickPosition: this.settings.pickPosition ?? (this.settings.ampModel === 'acoustic-natural' ? 48 : 35),
+        pickDir,
         startTimeSec: now,
       });
       return;
@@ -1921,6 +1991,99 @@ class GuitarAudioEngine {
     this.ensureContext();
     const midi = 69 + 12 * Math.log2(freq / 440);
     this.playGuitarNote(midi, { durationSec, velocity: 0.85, volumeScale: 0.9 });
+  }
+
+  private syncNoiseGate(enabled: boolean, thresholdPct: number): void {
+    if (!this.ctx || !this.gateGain || !this.gateAnalyser) return;
+    if (!enabled) {
+      if (this.gateTimerId !== null) {
+        window.clearInterval(this.gateTimerId);
+        this.gateTimerId = null;
+      }
+      this.gateOpen = true;
+      this.gateGain.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.015);
+      return;
+    }
+    const openThresh = 0.002 + Math.pow(Math.max(0, Math.min(100, thresholdPct)) / 100, 1.8) * 0.095;
+    const closeThresh = openThresh * 0.62;
+    if (this.gateTimerId !== null) {
+      window.clearInterval(this.gateTimerId);
+    }
+    this.gateTimerId = window.setInterval(() => {
+      if (!this.ctx || !this.gateGain || !this.gateAnalyser) return;
+      this.gateAnalyser.getFloatTimeDomainData(this.gateBuf);
+      let sumSq = 0;
+      for (let i = 0; i < this.gateBuf.length; i++) {
+        const s = this.gateBuf[i];
+        sumSq += s * s;
+      }
+      const rms = Math.sqrt(sumSq / this.gateBuf.length);
+      if (!this.gateOpen && rms >= openThresh) {
+        this.gateOpen = true;
+        this.gateGain.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.004);
+      } else if (this.gateOpen && rms < closeThresh) {
+        this.gateOpen = false;
+        this.gateGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.045);
+      }
+    }, 14);
+  }
+
+  public isLiveInputActive(): boolean {
+    return this.liveInputStream !== null;
+  }
+
+  public async startLiveInput(): Promise<{ ok: boolean; error?: string }> {
+    if (this.liveInputStream) return { ok: true };
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return { ok: false, error: 'Navegador sem suporte a entrada de áudio ao vivo.' };
+    }
+    try {
+      const ctx = this.ensureContext();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = 1.0;
+      source.connect(gain);
+
+      const bypassNamForAcoustic = !this.userNamLock && this.settings.ampModel === 'acoustic-natural';
+      const namActive = namManager.isNamActive() && this.namConnected && !!this.namPreDrive && !bypassNamForAcoustic;
+      if (namActive && this.namPreDrive) {
+        gain.connect(this.namPreDrive);
+      } else if (this.inputBus) {
+        gain.connect(this.inputBus);
+      }
+
+      this.liveInputStream = stream;
+      this.liveInputSource = source;
+      this.liveInputGain = gain;
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Permissão de microfone/interface negada.' };
+    }
+  }
+
+  public stopLiveInput(): void {
+    try {
+      this.liveInputSource?.disconnect();
+      this.liveInputGain?.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+    if (this.liveInputStream) {
+      this.liveInputStream.getTracks().forEach((t) => t.stop());
+    }
+    this.liveInputStream = null;
+    this.liveInputSource = null;
+    this.liveInputGain = null;
   }
 }
 

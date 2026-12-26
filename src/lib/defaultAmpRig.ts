@@ -19,4 +19,11 @@ export const DEFAULT_AMP_RIG: AmpRigSettings = {
   delayMix: 14,
   reverbMix: 22,
   masterVolume: 92,
+  stringMaterial: 'nickel',
+  stringAge: 20,
+  pickPosition: 35,
+  humanizeAmount: 35,
+  inputTrimDb: 0,
+  noiseGateOn: false,
+  noiseGateThreshold: 25,
 };

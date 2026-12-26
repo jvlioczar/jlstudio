@@ -36,7 +36,7 @@ const HIGHLIGHTS = [
   {
     icon: Mic,
     title: 'Ferramentas & Gravação MP3',
-    desc: 'Metrônomo de estúdio, afinador de alta precisão, gravador de solos e uso 100% offline.',
+    desc: 'Metrônomo de estúdio, afinador de alta precisão, gravador de solos e exportação em MP3/WAV.',
   },
 ];
 
@@ -82,7 +82,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                 Bem-vindo ao JL Guitar Studio
               </h1>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-                Seu estúdio luminoso de guitarra, timbres NAM, SoundFonts, estudo e gravação offline.
+                Seu estúdio luminoso de guitarra, timbres NAM, SoundFonts, estudo e gravação direto no navegador.
               </p>
             </div>
           </div>

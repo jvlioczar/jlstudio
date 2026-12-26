@@ -47,6 +47,7 @@ import { SheetMusicView } from './SheetMusicView';
 import { PianoRollView } from './PianoRollView';
 import { AmpRigPanel } from './AmpRigPanel';
 import { FrettingHandGuide } from './FrettingHandGuide';
+import { GuitarRollEditor } from './GuitarRollEditor';
 import { DRUM_GROOVES } from '../data/drumGrooves';
 import { drumEngine } from '../lib/drumAudioEngine';
 
@@ -370,6 +371,7 @@ export const TabPlayerView: React.FC<TabPlayerViewProps> = ({
 
   const [showAmpPanel, setShowAmpPanel] = useState(true);
   const [showEditor, setShowEditor] = useState(false);
+  const [showGuitarRoll, setShowGuitarRoll] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [draftTitle, setDraftTitle] = useState(song.title);
   const [draftArtist, setDraftArtist] = useState(song.artist);
@@ -1234,7 +1236,25 @@ E|0---------------|--------3-0-----|`);
             </button>
             <button
               type="button"
-              onClick={() => setShowEditor((v) => !v)}
+              onClick={() => {
+                setShowGuitarRoll((v) => !v);
+                setShowEditor(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                showGuitarRoll
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)]'
+              }`}
+            >
+              <Guitar className="h-3.5 w-3.5" />
+              Guitar Roll
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowEditor((v) => !v);
+                setShowGuitarRoll(false);
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-2)] whitespace-nowrap shrink-0"
             >
               <Edit3 className="h-3.5 w-3.5" />
@@ -1434,6 +1454,20 @@ E|0---------------|--------3-0-----|`);
               })}
             </div>
           </div>
+        )}
+
+        {/* Collapsible Visual Guitar Roll Editor */}
+        {showGuitarRoll && (
+          <GuitarRollEditor
+            tuningMidi={activeTuningMidi}
+            tuningLabel={activeTuningLabel}
+            initialBpm={song.bpm}
+            onSaveSong={(newSong) => {
+              onAddSong(newSong);
+              showStatus(`Riff "${newSong.title}" salvo na biblioteca!`);
+            }}
+            onClose={() => setShowGuitarRoll(false)}
+          />
         )}
 
         {/* Collapsible ASCII Tab Editor */}
